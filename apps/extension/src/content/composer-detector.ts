@@ -7,45 +7,86 @@
  */
 
 const COMPOSER_SELECTORS = [
+  '[data-composer] textarea',
   'div[data-testid="tweetTextarea_0"]',
   'div[data-testid="tweetTextarea_0_label"] div[role="textbox"]',
-  'div[role="textbox"][contenteditable="true"]',
-] as const;
+].join(', ');
+
+const DIALOG = '[role="dialog"], dialog';
+
+// X hides body siblings of its modal. Leave those attributes on the slot
+// and move the same shadow host so React keeps the user's panel state.
+export function placeOverlay(host: HTMLElement, slot: HTMLElement, editor: HTMLElement | null): void {
+  const parent = editor?.closest(DIALOG) ?? slot;
+  if (host.parentElement !== parent) parent.appendChild(host);
+}
+
+export function composerScope(editor: HTMLElement): HTMLElement {
+  const scope = editor.closest<HTMLElement>('[data-composer], form, [role="dialog"], dialog');
+  if (scope) return scope;
+
+  // Legacy inline editors may have a sibling toolbar but no form.
+  for (let el = editor.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (el.matches('main, [data-testid="primaryColumn"]')) break;
+    if (el.querySelector('[data-testid="tweetButtonInline"], [data-testid="toolBar"]')) return el;
+  }
+  return editor;
+}
+
+function findComposer(current: HTMLElement | null): HTMLElement | null {
+  const editors = Array.from(document.querySelectorAll<HTMLElement>(COMPOSER_SELECTORS))
+    .filter(el => {
+      if (el.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
+      // A nested dialog (e.g. an image description) is not a post editor.
+      if (el instanceof HTMLTextAreaElement && el.closest(DIALOG) !== el.closest('[data-composer]')?.closest(DIALOG)) {
+        return false;
+      }
+      return el.getClientRects().length > 0;
+    });
+  // The home editor stays in the DOM behind the compose dialog.
+  const dialogs = editors.filter(el => el.closest(DIALOG));
+  const candidates = dialogs.length ? dialogs : editors;
+  return candidates.find(el => el.contains(document.activeElement))
+    ?? candidates.find(el => el === current)
+    ?? candidates[0] ?? null;
+}
+
+type OnTextChange = (composer: HTMLElement | null, text: string) => void;
 
 export class ComposerDetector {
-  private onTextChange: (composerEl: HTMLElement, text: string) => void;
+  private onTextChange: OnTextChange;
   private bodyObserver: MutationObserver | null = null;
   private composerObserver: MutationObserver | null = null;
   private mediaObserver: MutationObserver | null = null;
   private currentComposer: HTMLElement | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(onTextChange: (composerEl: HTMLElement, text: string) => void) {
+  constructor(onTextChange: OnTextChange) {
     this.onTextChange = onTextChange;
   }
 
   start(): void {
-    // Check immediately in case the composer already exists
     this.detectComposer();
-
-    // Watch for composer appearing / disappearing
-    this.bodyObserver = new MutationObserver(() => {
-      this.detectComposer();
-    });
-
+    document.addEventListener('focusin', this.detectComposer);
+    this.bodyObserver = new MutationObserver(this.detectComposer);
     this.bodyObserver.observe(document.body, {
       childList: true,
       subtree: true,
+      attributeFilter: ['inert', 'hidden', 'aria-hidden', 'data-composer'],
     });
   }
 
   stop(): void {
     this.bodyObserver?.disconnect();
     this.bodyObserver = null;
+    document.removeEventListener('focusin', this.detectComposer);
+    this.detachComposer();
+  }
+
+  private detachComposer(): void {
+    this.currentComposer?.removeEventListener('input', this.handleTextChange);
     this.composerObserver?.disconnect();
-    this.composerObserver = null;
     this.mediaObserver?.disconnect();
-    this.mediaObserver = null;
     this.currentComposer = null;
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
@@ -53,115 +94,54 @@ export class ComposerDetector {
     }
   }
 
-  private detectComposer(): void {
-    let composer: HTMLElement | null = null;
+  private detectComposer = (): void => {
+    const composer = findComposer(this.currentComposer);
+    if (composer === this.currentComposer) return;
 
-    for (const selector of COMPOSER_SELECTORS) {
-      composer = document.querySelector<HTMLElement>(selector);
-      if (composer) break;
+    // Clear any pending analysis of the previous draft before the next debounce.
+    if (this.currentComposer) {
+      this.detachComposer();
+      this.onTextChange(composer, '');
     }
-
-    if (!composer || composer === this.currentComposer) return;
-
-    console.log('[ReachOS] Composer detected');
-
-    // Tear down previous listeners
-    this.composerObserver?.disconnect();
-    this.mediaObserver?.disconnect();
     this.currentComposer = composer;
+    if (!composer) return;
 
-    // Set up inner MutationObserver on the composer element (text changes)
-    this.composerObserver = new MutationObserver(() => {
-      this.handleTextChange();
-    });
-
+    this.composerObserver = new MutationObserver(this.handleTextChange);
     this.composerObserver.observe(composer, {
       characterData: true,
       childList: true,
       subtree: true,
     });
 
-    // Also watch the composer's parent container for media additions.
-    // When a user adds an image/video/GIF, the DOM changes happen OUTSIDE
-    // the text area (in the parent form/dialog), so we need a separate observer.
-    const composerContainer =
-      composer.closest('[data-testid="tweetButtonInline"]')?.parentElement
-      || composer.closest('[role="dialog"]')
-      || composer.closest('form')
-      || (() => {
-        // Walk up ~10 levels to find a reasonable container
-        let el: HTMLElement | null = composer as HTMLElement;
-        for (let i = 0; i < 10 && el; i++) el = el.parentElement;
-        return el;
-      })();
-
-    if (composerContainer && composerContainer !== composer) {
-      this.mediaObserver = new MutationObserver((mutations) => {
-        // Only re-trigger if media-related elements were added/removed
-        const hasMediaChange = mutations.some((m) => {
-          if (m.type !== 'childList') return false;
-          // Check added nodes for media indicators
-          for (const node of m.addedNodes) {
-            if (node instanceof HTMLElement) {
-              if (
-                node.querySelector?.('img') ||
-                node.querySelector?.('video') ||
-                node.querySelector?.('[data-testid="attachments"]') ||
-                node.querySelector?.('[data-testid="tweetPhoto"]') ||
-                node.tagName === 'IMG' ||
-                node.tagName === 'VIDEO'
-              ) {
-                return true;
-              }
+    const container = composerScope(composer);
+    if (container !== composer) {
+      const media = 'img, video, [data-testid="attachments"], [data-testid="tweetPhoto"]';
+      this.mediaObserver = new MutationObserver(mutations => {
+        for (const mutation of mutations) {
+          for (const node of [...mutation.addedNodes, ...mutation.removedNodes]) {
+            if (node instanceof Element && (node.matches(media) || node.querySelector(media))) {
+              this.handleTextChange();
+              return;
             }
           }
-          // Check removed nodes (media removed)
-          for (const node of m.removedNodes) {
-            if (node instanceof HTMLElement) {
-              if (
-                node.querySelector?.('img') ||
-                node.querySelector?.('video') ||
-                node.tagName === 'IMG' ||
-                node.tagName === 'VIDEO'
-              ) {
-                return true;
-              }
-            }
-          }
-          return false;
-        });
-
-        if (hasMediaChange) {
-          console.log('[ReachOS] Media change detected in composer container');
-          this.handleTextChange();
         }
       });
-
-      this.mediaObserver.observe(composerContainer, {
-        childList: true,
-        subtree: true,
-      });
+      this.mediaObserver.observe(container, { childList: true, subtree: true });
     }
 
-    // Also listen for input events (covers IME, paste, etc.)
-    composer.addEventListener('input', () => {
-      this.handleTextChange();
-    });
-
-    // Fire once immediately so the panel shows current text state
+    composer.addEventListener('input', this.handleTextChange);
     this.handleTextChange();
-  }
+  };
 
-  private handleTextChange(): void {
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-    }
-
+  private handleTextChange = (): void => {
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
-      if (!this.currentComposer) return;
-      // Use innerText to preserve line breaks (textContent strips them)
-      const text = (this.currentComposer.innerText ?? '').trim();
-      this.onTextChange(this.currentComposer, text);
+      this.debounceTimer = null;
+      const editor = this.currentComposer;
+      if (!editor?.isConnected) return;
+      // Native textareas update value, while Draft.js renders line breaks in the DOM.
+      const text = editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText;
+      this.onTextChange(editor, text.trim());
     }, 300);
-  }
+  };
 }
