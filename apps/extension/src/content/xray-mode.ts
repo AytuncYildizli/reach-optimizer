@@ -19,8 +19,13 @@ function tierForScore(score: number): string {
   return 'critical';
 }
 
-// Track which tweet elements we've already injected pills into
-const scoredTweets = new WeakSet<HTMLElement>();
+// X can reuse a card or replace just its action bar as the timeline renders.
+const scoredTweets = new WeakMap<HTMLElement, {
+  pill: HTMLElement;
+  text: string;
+  mediaType: TweetInput['mediaType'];
+  locked: number | undefined;
+}>();
 
 // Text-based score cache — same text always gets the same score (deterministic)
 const scoreCache = new Map<string, { score: number; tier: string }>();
@@ -70,13 +75,30 @@ function getXrayTier(score: number) {
   return XRAY_TIERS[XRAY_TIERS.length - 1];
 }
 
-/**
- * Extract tweet text from a tweet article element.
- */
+// Quoted posts have their own nested article. Never borrow its text, media or actions.
+function ownElement(tweet: HTMLElement, selector: string): HTMLElement | undefined {
+  return Array.from(tweet.querySelectorAll<HTMLElement>(selector))
+    .find(el => el.closest('article') === tweet);
+}
+
+function actionBarFor(tweet: HTMLElement): HTMLElement | null {
+  // Video controls also use role="group". Anchor the row to the post's reply action.
+  const reply = ownElement(tweet, '[data-engagement-action="reply"], [data-testid="reply"]');
+  const group = reply?.closest<HTMLElement>('[role="group"]');
+  if (group && tweet.contains(group)) return group;
+  if (tweet.matches('[data-testid="tweet"]')) {
+    const row = reply?.parentElement?.parentElement;
+    if (row && row !== tweet && tweet.contains(row)) return row;
+    return ownElement(tweet, '[role="group"]') ?? null;
+  }
+  return null;
+}
+
 function extractTweetText(tweetEl: HTMLElement): string | null {
-  const textEl = tweetEl.querySelector('[data-testid="tweetText"]');
+  const textEl = ownElement(tweetEl, '[data-testid="tweetText"]')
+    ?? ownElement(tweetEl, 'div[dir="auto"][lang]');
   if (!textEl) return null;
-  const text = (textEl as HTMLElement).innerText?.trim();
+  const text = textEl.innerText.trim();
   if (!text || text.length < 5) return null;
   return text;
 }
@@ -92,12 +114,11 @@ function tweetMedia(tweetEl: HTMLElement): {
   hasMedia: boolean;
   mediaType: TweetInput['mediaType'];
 } {
-  if (tweetEl.querySelector('[data-testid="videoComponent"]') || tweetEl.querySelector('video')) {
+  if (ownElement(tweetEl, '[data-testid="videoComponent"], video')) {
     return { hasMedia: true, mediaType: 'video' };
   }
   if (
-    tweetEl.querySelector('[data-testid="tweetPhoto"]') ||
-    tweetEl.querySelector('[data-testid="tweetMediaImage"]')
+    ownElement(tweetEl, '[data-testid="tweetPhoto"], [data-testid="tweetMediaImage"], [data-engagement-action="media"]')
   ) {
     return { hasMedia: true, mediaType: 'image' };
   }
@@ -174,16 +195,30 @@ function createScorePill(score: number, _tier: string): HTMLElement {
  * Score a single tweet element and inject the pill.
  */
 function scoreTweet(tweetEl: HTMLElement): void {
-  if (scoredTweets.has(tweetEl)) return;
-  scoredTweets.add(tweetEl);
-
+  const previous = scoredTweets.get(tweetEl);
   const text = extractTweetText(tweetEl);
-  if (!text) return;
+  const actionBar = actionBarFor(tweetEl);
+  if (!text || !actionBar) {
+    previous?.pill.remove();
+    scoredTweets.delete(tweetEl);
+    return;
+  }
 
   // Check if this tweet was posted by the user — use the frozen overlay score
   const exactKey = text.trim().replace(/\s+/g, ' ');
   const normalizedKey = normalizeForMatch(text);
   const locked = postedScores.get(exactKey) ?? postedScores.get(normalizedKey);
+
+  const { hasMedia, mediaType } = tweetMedia(tweetEl);
+  if (
+    previous?.pill.parentElement === actionBar &&
+    previous.text === text && previous.mediaType === mediaType && previous.locked === locked
+  ) {
+    return;
+  }
+  previous?.pill.remove();
+  // A cloned row can include a pill from another timeline instance.
+  actionBar.querySelector('[data-reachos-xray]')?.remove();
 
   let score: number;
   let tier: string;
@@ -195,7 +230,6 @@ function scoreTweet(tweetEl: HTMLElement): void {
     // band (e.g. show "good" color for a server-boosted 66).
     tier = tierForScore(locked);
   } else {
-    const { hasMedia, mediaType } = tweetMedia(tweetEl);
     const cacheKey = text + '|' + (mediaType ?? 'T');
 
     const cached = scoreCache.get(cacheKey);
@@ -217,16 +251,6 @@ function scoreTweet(tweetEl: HTMLElement): void {
     }
   }
 
-  // Find the action bar (like/retweet/reply buttons row)
-  const actionBar =
-    tweetEl.querySelector('[role="group"]') ||
-    tweetEl.querySelector('[data-testid="reply"]')?.parentElement?.parentElement;
-
-  if (!actionBar) return;
-
-  // Don't add duplicate pills
-  if (actionBar.querySelector("[data-reachos-xray]")) return;
-
   const pill = createScorePill(score, tier);
   pill.style.display = "inline-flex";
   pill.style.alignItems = "center";
@@ -246,6 +270,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
   });
 
   actionBar.appendChild(pill);
+  scoredTweets.set(tweetEl, { pill, text, mediaType, locked });
 }
 
 /**
@@ -253,7 +278,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
  */
 function scanTimeline(): void {
   const tweets = document.querySelectorAll<HTMLElement>(
-    'article[data-testid="tweet"]'
+    'article[data-testid="tweet"], [role="article"][data-href*="/status/"] > article'
   );
   for (const tweet of tweets) {
     scoreTweet(tweet);
@@ -280,7 +305,9 @@ export function setupXRayMode(): void {
 
   observer.observe(document.body, {
     childList: true,
+    characterData: true,
     subtree: true,
+    attributeFilter: ['data-href', 'data-testid', 'data-engagement-action', 'lang', 'dir', 'role'],
   });
 
   // Scan on scroll (catches tweets entering viewport)

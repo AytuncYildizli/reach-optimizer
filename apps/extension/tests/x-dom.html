@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- Run pnpm --filter @reach/extension dev and open /tests/x-dom.html in Chrome. -->
+<meta charset="utf-8">
+<title>ReachOS DOM regression checks</title>
+<pre id="results">Running...</pre>
+<textarea>Unrelated text</textarea>
+<div contenteditable="true" role="textbox">Unrelated editor</div>
+<div role="article" data-href="/example/status/1">
+  <article role="none">
+    <div role="group"><video></video></div>
+    <div role="link"><article><div lang="en" dir="auto">Quoted text only</div></article></div>
+    <div role="group" id="actions"><div data-engagement-action="reply"></div></div>
+  </article>
+</div>
+<article data-testid="tweet">
+  <div data-testid="tweetText">Legacy post</div>
+  <div role="group"><button data-testid="reply"></button></div>
+</article>
+<script type="module">
+  import { ComposerDetector, composerScope, placeOverlay } from '../src/content/composer-detector.ts';
+  import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
+
+  const results = document.querySelector('#results');
+  const checks = [];
+  function check(passed, name) {
+    checks.push((passed ? 'PASS ' : 'FAIL ') + name);
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 650));
+  const pill = '[data-reachos-xray]';
+  const card = document.querySelector('article');
+  const drafts = [];
+  const slot = document.createElement('div');
+  const host = document.createElement('div');
+  slot.append(host);
+  document.body.append(slot);
+  const detector = new ComposerDetector((editor, text) => {
+    placeOverlay(host, slot, editor);
+    drafts.push({ editor, text });
+  });
+  detector.start();
+  setupXRayMode();
+  await settle();
+  check(drafts.length === 0, 'ignore unrelated editors');
+  check(!card.querySelector(pill), 'ignore nested quote text');
+  check(document.querySelectorAll('article[data-testid="tweet"] ' + pill).length === 1, 'legacy post');
+
+  const inline = document.createElement('div');
+  inline.dataset.composer = 'v1';
+  const home = document.createElement('textarea');
+  inline.append(home);
+  document.body.append(inline);
+  const text = document.createElement('div');
+  text.dir = 'auto';
+  text.lang = 'en';
+  text.textContent = 'Delayed text';
+  card.prepend(text);
+  await settle();
+  const first = card.querySelector(pill);
+  check(first && first.parentElement.id === 'actions', 'late text scores in actions, outside video controls');
+  home.value = 'Inline draft';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  check(drafts.at(-1)?.text === home.value, 'native textarea input');
+  check(first && first === card.querySelector(pill), 'unchanged scans keep the same pill');
+
+  const modal = document.createElement('div');
+  modal.dataset.composer = 'v1';
+  modal.setAttribute('role', 'dialog');
+  const editor = document.createElement('textarea');
+  const form = document.createElement('form');
+  form.append(editor);
+  modal.append(form);
+  slot.setAttribute('aria-hidden', 'true');
+  document.body.append(modal);
+  editor.focus();
+  editor.value = 'Modal\ndraft';
+  editor.dispatchEvent(new Event('input'));
+  const actions = document.querySelector('#actions');
+  actions.replaceWith(actions.cloneNode(false));
+  await settle();
+  check(drafts.at(-1)?.text === editor.value, 'dialog wins over inline and preserves line breaks');
+  check(host.parentElement === modal && !host.closest('[aria-hidden]'), 'panel follows the active dialog');
+  check(composerScope(editor) === form && composerScope(home) === inline, 'isolate attachment scopes');
+  check(!card.querySelector(pill), 'wait for a real action row');
+
+  const nested = document.createElement('div');
+  nested.setAttribute('role', 'dialog');
+  const description = document.createElement('textarea');
+  description.value = 'Image description';
+  nested.append(description);
+  modal.append(nested);
+  description.focus();
+  await settle();
+  check(drafts.at(-1)?.editor === editor, 'ignore other dialogs inside the composer');
+
+  modal.remove();
+  slot.removeAttribute('aria-hidden');
+  document.querySelector('#actions').append(actions.firstElementChild);
+  await settle();
+  check(drafts.at(-1)?.text === home.value, 'restore inline draft on dialog close');
+  check(host.parentElement === slot, 'return the same panel to the page');
+  check(card.querySelectorAll(pill).length === 1, 'restore a replaced action row exactly once');
+
+  // Let the observer drain the pill insertion before changing only a text node.
+  await settle();
+  lockPostedScore('Reused card', 0);
+  text.firstChild.data = 'Reused card';
+  await settle();
+  check(card.querySelector(pill)?.textContent === '0', 'reused card honors locked score zero');
+  home.value = 'Discarded';
+  home.dispatchEvent(new Event('input'));
+  inline.remove();
+  await settle();
+  check(drafts.at(-1)?.text === '' && !drafts.some(d => d.text === 'Discarded'), 'cancel detached draft');
+
+  const legacy = document.createElement('div');
+  legacy.dataset.testid = 'tweetTextarea_0';
+  legacy.contentEditable = 'true';
+  legacy.textContent = 'Legacy draft';
+  document.body.append(legacy);
+  text.firstChild.data = 'Hi';
+  await settle();
+  check(drafts.at(-1)?.text === legacy.innerText, 'legacy composer');
+  check(!card.querySelector(pill), 'remove stale score for ineligible text');
+  detector.stop();
+  results.textContent = [...checks, 'Done'].join('\n');
+</script>

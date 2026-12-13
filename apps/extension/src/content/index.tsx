@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { AnalysisResult, ScoreTier, TweetInput } from "@reach/shared-types";
-import { ComposerDetector } from "./composer-detector";
+import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
 import { setupPostTracker } from "./post-tracker";
 import { getPostsToday, primePostsToday } from "./posts-today";
@@ -314,11 +314,13 @@ function ScorePanel() {
 // ---------------------------------------------------------------------------
 // Mount overlay into Shadow DOM
 // ---------------------------------------------------------------------------
-function mountOverlay(): void {
+function mountOverlay() {
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
   const host = document.createElement("div");
   host.id = "reachos-root";
   host.style.cssText = "position:fixed;bottom:0;right:0;z-index:999999;pointer-events:none !important;width:0;height:0;overflow:visible;";
-  document.body.appendChild(host);
+  slot.appendChild(host);
 
   const shadow = host.attachShadow({ mode: "open" });
 
@@ -330,14 +332,19 @@ function mountOverlay(): void {
   shadow.appendChild(container);
 
   createRoot(container).render(<ScorePanel />);
+
+  return (editor: HTMLElement | null, text: string) => {
+    placeOverlay(host, slot, editor);
+    onComposerTextChange(editor, text);
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Composer detection callback
 // ---------------------------------------------------------------------------
-function onComposerTextChange(_composerEl: HTMLElement, text: string): void {
+function onComposerTextChange(composerEl: HTMLElement | null, text: string): void {
   // If text is empty, reset to idle state
-  if (!text || text.length === 0) {
+  if (!composerEl || !text) {
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
     latestText = "";
@@ -348,96 +355,73 @@ function onComposerTextChange(_composerEl: HTMLElement, text: string): void {
     return;
   }
 
-  // 1. Detect media kind — searches multiple scopes for robustness. Returns
+  const scope = composerScope(composerEl);
+
+  // 1. Detect media kind within the active composer only. Returns
   //    { hasMedia, mediaType } so v4's vqv signal can fire when a video is
   //    attached (was previously hard-coded as image, masking the vqv signal).
   const media: { hasMedia: boolean; mediaType: TweetInput['mediaType'] } = (() => {
     try {
-      const composer = document.querySelector('[data-testid="tweetTextarea_0"]');
-      if (!composer) return { hasMedia: false, mediaType: undefined };
-
-      // Build a list of containers to check, from narrow to wide
-      const containers: Element[] = [];
-      // Narrow: direct parent chain
-      const inlineParent = composer.closest('[data-testid="tweetButtonInline"]')?.parentElement;
-      if (inlineParent) containers.push(inlineParent);
-      // Dialog (popup compose)
-      const dialog = composer.closest('[role="dialog"]');
-      if (dialog) containers.push(dialog);
-      // Form
-      const form = composer.closest('form');
-      if (form) containers.push(form);
-      // Primary column (standalone /compose/post page)
-      const primary = composer.closest('[data-testid="primaryColumn"]');
-      if (primary) containers.push(primary);
-      // Fallback: walk up 20 levels from composer
-      let walkUp: HTMLElement | null = composer as HTMLElement;
-      for (let i = 0; i < 20 && walkUp; i++) walkUp = walkUp.parentElement;
-      if (walkUp) containers.push(walkUp);
-      // Last resort: document body
-      if (containers.length === 0) containers.push(document.body);
-
-      for (const container of containers) {
-        // Video gets checked first — videoComponent and <video> are the most
-        // discriminating signals, and falling back to image only on miss.
-        if (container.querySelector('[data-testid="videoComponent"]')) {
+      const container = scope;
+      // Video gets checked first — videoComponent and <video> are the most
+      // discriminating signals, and falling back to image only on miss.
+      if (container.querySelector('[data-testid="videoComponent"]')) {
+        return { hasMedia: true, mediaType: 'video' };
+      }
+      for (const v of container.querySelectorAll('video')) {
+        if (!v.closest('article')) {
           return { hasMedia: true, mediaType: 'video' };
         }
-        for (const v of container.querySelectorAll('video')) {
-          if (!v.closest('article[data-testid="tweet"]')) {
-            return { hasMedia: true, mediaType: 'video' };
+      }
+
+      if (container.querySelector('[data-testid="gifPreview"]')) {
+        return { hasMedia: true, mediaType: 'gif' };
+      }
+
+      // Image-shaped detections.
+      if (
+        container.querySelector('[data-testid="tweetPhoto"]') ||
+        container.querySelector('[data-testid="tweetMediaImage"]') ||
+        container.querySelector('[data-testid="attachments"]') ||
+        container.querySelector('[data-testid="removeMedia"]')
+      ) {
+        return { hasMedia: true, mediaType: 'image' };
+      }
+
+      // aria-label patterns — kind unknown, default to image.
+      if (
+        container.querySelector('[aria-label*="Remove"]') ||
+        container.querySelector('[aria-label*="Edit media"]') ||
+        container.querySelector('[aria-label*="Medyay"]')
+      ) return { hasMedia: true, mediaType: 'image' };
+
+      // Compose-affordance text — kind unknown.
+      const allText = container.textContent || '';
+      if (
+        allText.includes('Add a description') ||
+        allText.includes('Aciklama ekle') ||
+        allText.includes('Tag people') ||
+        allText.includes('Kisi etiketle')
+      ) return { hasMedia: true, mediaType: 'image' };
+
+      // Edit / Alt buttons near media.
+      for (const btn of container.querySelectorAll('button')) {
+        const txt = btn.textContent?.trim();
+        if (txt === 'Edit' || txt === 'Alt' || txt === 'Düzenle' || txt === 'Kaldır') {
+          if (!btn.closest('article')) {
+            return { hasMedia: true, mediaType: 'image' };
           }
         }
+      }
 
-        if (container.querySelector('[data-testid="gifPreview"]')) {
-          return { hasMedia: true, mediaType: 'gif' };
-        }
-
-        // Image-shaped detections.
-        if (
-          container.querySelector('[data-testid="tweetPhoto"]') ||
-          container.querySelector('[data-testid="tweetMediaImage"]') ||
-          container.querySelector('[data-testid="attachments"]') ||
-          container.querySelector('[data-testid="removeMedia"]')
-        ) {
-          return { hasMedia: true, mediaType: 'image' };
-        }
-
-        // aria-label patterns — kind unknown, default to image.
-        if (
-          container.querySelector('[aria-label*="Remove"]') ||
-          container.querySelector('[aria-label*="Edit media"]') ||
-          container.querySelector('[aria-label*="Medyay"]')
-        ) return { hasMedia: true, mediaType: 'image' };
-
-        // Compose-affordance text — kind unknown.
-        const allText = container.textContent || '';
-        if (
-          allText.includes('Add a description') ||
-          allText.includes('Aciklama ekle') ||
-          allText.includes('Tag people') ||
-          allText.includes('Kisi etiketle')
-        ) return { hasMedia: true, mediaType: 'image' };
-
-        // Edit / Alt buttons near media.
-        for (const btn of container.querySelectorAll('button')) {
-          const txt = btn.textContent?.trim();
-          if (txt === 'Edit' || txt === 'Alt' || txt === 'Düzenle' || txt === 'Kaldır') {
-            if (!btn.closest('article[data-testid="tweet"]')) {
+      // Large images (not avatars/emoji/profile pics).
+      for (const img of container.querySelectorAll('img')) {
+        const rect = img.getBoundingClientRect();
+        if (rect.width > 100 && rect.height > 80) {
+          const src = img.getAttribute('src') || '';
+          if (!src.includes('emoji') && !src.includes('profile_images') && !src.includes('pbs.twimg.com/profile')) {
+            if (!img.closest('article')) {
               return { hasMedia: true, mediaType: 'image' };
-            }
-          }
-        }
-
-        // Large images (not avatars/emoji/profile pics).
-        for (const img of container.querySelectorAll('img')) {
-          const rect = img.getBoundingClientRect();
-          if (rect.width > 100 && rect.height > 80) {
-            const src = img.getAttribute('src') || '';
-            if (!src.includes('emoji') && !src.includes('profile_images') && !src.includes('pbs.twimg.com/profile')) {
-              if (!img.closest('article[data-testid="tweet"]')) {
-                return { hasMedia: true, mediaType: 'image' };
-              }
             }
           }
         }
@@ -463,9 +447,6 @@ function onComposerTextChange(_composerEl: HTMLElement, text: string): void {
     quotedMediaType: TweetInput['quotedMediaType'];
   } = (() => {
     try {
-      const composer = document.querySelector('[data-testid="tweetTextarea_0"]');
-      if (!composer) return { isQuoteTweet: false, quotedText: '', quotedMediaType: undefined };
-      const scope = composer.closest('[role="dialog"]') ?? composer.closest('form') ?? document.body;
       const card =
         scope.querySelector('[data-testid="card.wrapper"]') ??
         scope.querySelector('[aria-label="Embedded Tweet"]') ??
@@ -566,7 +547,7 @@ function onComposerTextChange(_composerEl: HTMLElement, text: string): void {
 // Bootstrap
 // ---------------------------------------------------------------------------
 function init(): void {
-  mountOverlay();
+  const updateOverlay = mountOverlay();
 
   // Prime the postsToday cache from chrome.storage.local so the first
   // analyse() of the session already knows the day's count.
@@ -575,7 +556,7 @@ function init(): void {
   // Signed-in users score with their learned weights (see learned-weights.ts).
   initLearnedWeights();
 
-  const detector = new ComposerDetector(onComposerTextChange);
+  const detector = new ComposerDetector(updateOverlay);
   detector.start();
 
   setupPostTracker(
