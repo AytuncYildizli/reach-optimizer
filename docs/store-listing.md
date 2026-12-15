@@ -8,7 +8,7 @@ CWS limits: 132 char manifest description (set in `apps/extension/manifest.json`
 
 ## Detailed description (paste into CWS dashboard)
 
-_Draft for the v4.3.0 package. Update this line once it is saved in the dashboard._
+_Saved in the dashboard with the v4.3.0 package and submitted for review on 2026-12-15._
 
 ReachOS - Know your reach before you post.
 
