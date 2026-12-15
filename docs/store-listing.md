@@ -12,7 +12,7 @@ _Draft for the v4.3.0 package. Update this line once it is saved in the dashboar
 
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm, predicts your reach, and shows you exactly how to improve it. BYOK (Bring Your Own Keys), fully self-hostable.
+Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm and shows you exactly how to improve them. BYOK (Bring Your Own Keys), fully self-hostable.
 
 --- NEW IN v4.3: ENGAGEMENT BAIT & THE DECEMBER WEIGHTS ---
 
@@ -60,8 +60,8 @@ BYOK (Bring Your Own Keys): Deploy your own API server or use the hosted instanc
 
 1. Install ReachOS and open X.com
 2. Start composing a tweet - the score appears instantly
-3. Check the Reach Forecast to see predicted impressions
-4. Use What-If Scenarios to optimize before posting
+3. Fix what the checklist flags, such as engagement bait
+4. Sign in so ReachOS can learn from your posts and calibrate your forecast
 5. Browse your timeline with X-Ray Mode to learn what works
 
 --- BACKED BY THE SOURCE ---
