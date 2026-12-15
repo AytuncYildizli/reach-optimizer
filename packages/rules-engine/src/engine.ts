@@ -155,7 +155,7 @@ function collectSuggestions(
       signal: name,
       ruleId: `signal:${name}`,
       severity:
-        s.type === 'negative' && s.score < 0
+        s.excludedBy || (s.type === 'negative' && s.score < 0)
           ? 'warning'
           : s.score >= s.max * 0.7
             ? 'positive'

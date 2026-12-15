@@ -5,7 +5,7 @@ import {
   hasOpinionMarker,
 } from './_helpers';
 
-export const QUOTE_MAX = 6;
+export const QUOTE_MAX = 8;
 
 export function predictQuote(ctx: PostContext): SignalScore {
   return buildSignalScore(ctx, {
@@ -16,12 +16,12 @@ export function predictQuote(ctx: PostContext): SignalScore {
     rules: [
       {
         name: 'contrarian_or_polarizing',
-        weight: 3,
+        weight: 4,
         test: (c) => hasControversyMarker(c.text),
       },
       {
         name: 'confident_declarative',
-        weight: 2,
+        weight: 3,
         test: (c) =>
           /\b(is|are|will|always|never)\b.+[.!]/i.test(c.text) && hasOpinionMarker(c.text),
       },

@@ -16,21 +16,13 @@ export function predictShareViaDm(ctx: PostContext): SignalScore {
     rules: [
       {
         name: 'insider_framing',
-        weight: 2,
+        weight: 3,
         test: (c) => hasInsiderFraming(c.text),
       },
       {
         name: 'niche_targeting',
-        weight: 2,
+        weight: 3,
         test: (c) => hasNicheTargeting(c.text),
-      },
-      {
-        name: 'send_to_friend_pattern',
-        weight: 2,
-        test: (c) =>
-          /\b(send this to|tag (your|a) (friend|boss|teammate|founder|designer)|forward this|share this with)\b/i.test(
-            c.text,
-          ),
       },
     ],
     suggestionWhenLow:
