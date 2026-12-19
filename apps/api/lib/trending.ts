@@ -10,30 +10,44 @@ interface TrendingCache {
   woeid: number;
 }
 
-let trendingCache: TrendingCache | null = null;
+// Bound the cache because the public endpoint accepts a caller-supplied WOEID.
+const trendsByLocation = new Map<string, TrendingCache>();
+const MAX_LOCATIONS = 32;
 
-async function fetchTrendsFromTwitterApi(woeid = 1): Promise<TrendingTopic[]> {
-  const apiKey = env.TWITTER_API_IO_KEY;
-  if (!apiKey) return [];
-  const url = new URL('https://api.twitterapi.io/twitter/trends');
+async function fetchTrends(woeid: number, useSorsa: boolean): Promise<TrendingTopic[]> {
+  const url = new URL(useSorsa
+    ? 'https://api.sorsa.io/v3/trends'
+    : 'https://api.twitterapi.io/twitter/trends');
   url.searchParams.set('woeid', String(woeid));
-  const response = await fetch(url.toString(), { method: 'GET', headers: { 'X-API-Key': apiKey } });
-  if (!response.ok) throw new Error(`twitterapi.io trends ${response.status}`);
+  const headers = new Headers();
+  if (useSorsa) headers.set('ApiKey', env.SORSA_API_KEY);
+  else headers.set('X-API-Key', env.TWITTER_API_IO_KEY);
+  const response = await fetch(url, { headers, redirect: 'error' });
+  if (!response.ok) throw new Error(`${url.hostname} trends ${response.status}`);
   const data = await response.json();
   const rawTrends: Array<{ name: string; query?: string; rank?: number; tweet_volume?: number | null }> = data.trends ?? data.data?.trends ?? [];
   return rawTrends.map((t, i) => ({ name: t.name, keyword: t.name.replace(/^#/, '').toLowerCase(), rank: t.rank ?? i + 1, tweetVolume: t.tweet_volume ?? null }));
 }
 
 export async function getCachedTrends(woeid = 1): Promise<TrendingCache> {
-  const now = Date.now();
-  if (trendingCache && (now - trendingCache.fetchedAt.getTime()) < CACHE_TTL_MS) return trendingCache;
+  const useSorsa = Boolean(env.SORSA_API_KEY);
+  if (!useSorsa && !env.TWITTER_API_IO_KEY) return { trends: [], fetchedAt: new Date(), woeid };
+  const key = `${useSorsa ? 'sorsa' : 'legacy'}:${woeid}`;
+  const cached = trendsByLocation.get(key);
+  if (cached && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL_MS) return cached;
   try {
-    const trends = await fetchTrendsFromTwitterApi(woeid);
-    trendingCache = { trends, fetchedAt: new Date(), woeid };
-    return trendingCache;
+    const trends = await fetchTrends(woeid, useSorsa);
+    const entry = { trends, fetchedAt: new Date(), woeid };
+    trendsByLocation.delete(key);
+    if (trendsByLocation.size >= MAX_LOCATIONS) {
+      const oldest = trendsByLocation.keys().next();
+      if (!oldest.done) trendsByLocation.delete(oldest.value);
+    }
+    trendsByLocation.set(key, entry);
+    return entry;
   } catch (error) {
     console.error('[Trending] Fetch failed:', error);
-    if (trendingCache) return trendingCache;
+    if (cached) return cached;
     return { trends: [], fetchedAt: new Date(), woeid };
   }
 }

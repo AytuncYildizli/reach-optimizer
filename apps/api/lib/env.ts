@@ -25,6 +25,9 @@ export const env = {
   get APP_URL() {
     return process.env.APP_URL ?? 'http://localhost:3100';
   },
+  get SORSA_API_KEY() {
+    return process.env.SORSA_API_KEY?.trim() ?? '';
+  },
   get TWITTER_API_IO_KEY() {
     return process.env.TWITTER_API_IO_KEY ?? '';
   },
