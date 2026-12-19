@@ -176,7 +176,8 @@ If you want to self-host the API for AI features:
 | `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com) | For AI analysis (optional) |
 | `X_CLIENT_ID` | [X Developer Portal](https://developer.x.com) | For "Connect X" login (optional) |
 | `X_CLIENT_SECRET` | X Developer Portal | For "Connect X" login (optional) |
-| `TWITTER_API_IO_KEY` | [twitterapi.io](https://twitterapi.io) | For trending + metrics (optional) |
+| `SORSA_API_KEY` | [Sorsa migration guide](https://api.sorsa.io/migrate-from-twitterapi-io) | Optional server-side key for regional trends only. Uses a separate account and request quota. No automatic fallback. |
+| `TWITTER_API_IO_KEY` | [twitterapi.io](https://twitterapi.io) | Legacy trends and metrics provider (discontinued). Leave blank when migrating. The metrics cron does not use Sorsa. |
 | `CRON_SECRET` | `openssl rand -hex 32` | Protects cron endpoints. **Required in production**: without it the cron routes reject every request |
 | `ALLOWED_ORIGINS` | `chrome-extension://<your unpacked id>` | Extra origins allowed by CORS (optional; the store extension is always allowed) |
 
