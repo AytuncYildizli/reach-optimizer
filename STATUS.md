@@ -17,7 +17,7 @@ The posts file is not in this repo. A local `reach train` on the owner's importe
 
 - The fitted @aytunc model is not committed. `score` reads a local `model.json`. A failed gate writes `status: "uncalibrated"` and returns `withheld` with no range. The weights are still in the file.
 - The extension still reads the PR #23 ratio-ridge snapshot (calibrate cron on tracked tweets). It does not call `score`. Draftroom should.
-- Bulk history is not pulled from the X API. The existing cron only refreshes metrics for tweets already tracked in the app database, and only when `TWITTER_API_IO_KEY` is set in the environment. This trainer does not call that cron and does not open the database.
+- Bulk history is not pulled from the X API. The existing cron only refreshes metrics for tweets already tracked in the app database, with an optional server-side `BLIPBIRD_METRICS_KEY` for paid lookups. It takes precedence over `TWITTER_API_IO_KEY`, whose service has shut down. The metrics key is not used for trends. This trainer does not call that cron and does not open the database.
 - Early-engagement snapshots and the pooled multi-account fit are backtests. They are not what `score` ships.
 - Gradient boosting is one row in the train menu. It ships only when that row wins the training slice and then passes the holdout. On this account it did not win.
 - `score` predicts impressions. It does not emit a separate engagement-rate range. Bookmarks, likes, replies, and reposts are stored at import and are not used as features, because they are outcomes rather than something known at compose time.
