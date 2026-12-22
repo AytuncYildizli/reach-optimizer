@@ -22,38 +22,43 @@ export interface OwnPost {
 }
 
 const MAX_WAITING = 20;
-const KEY_LENGTH = 100;
-const MIN_KEY_LENGTH = 5;
+const MIN_LETTERS = 5;
+// X cuts long posts in the timeline, so only the start is compared.
+const COMPARED_LETTERS = 100;
 // The post time comes from X's clock and the draft time from this computer's.
 const CLOCK_SKEW_MS = 60_000;
 // Post IDs hold their creation time: milliseconds since this moment, above 22 low bits.
 const POST_ID_EPOCH_MS = 1_288_834_974_657;
 
+/** Drafts that may have been posted, oldest first, by text. */
 const waiting = new Map<string, Draft>();
+const linkedIds = new Set<string>();
 let onOwnPost: ((post: OwnPost) => void) | null = null;
 
 export function setupPostTracker(callback: (post: OwnPost) => void): void {
   onOwnPost = callback;
 }
 
-/**
- * Text up to the first link, letters and digits only. X shortens links, draws
- * emoji as images and cuts long posts, so the rest cannot be compared.
- */
-function textKey(text: string): string {
-  return text
-    .split(/https?:\/\//i)[0]!
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
-    .slice(0, KEY_LENGTH);
+/** X draws emoji as images and changes spaces, so only letters and digits are compared. */
+function letters(text: string): string {
+  return text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+}
+
+function isSameText(draft: string, shownText: string): boolean {
+  const shown = letters(shownText.replace(/https?:\/\/|\bwww\./gi, ''));
+  const link = draft.match(/https?:\/\/(?:www\.)?([^\s/?#]+)/i);
+  const start = letters(link ? draft.slice(0, link.index) : draft);
+  if (start.length >= COMPARED_LETTERS) return shown.startsWith(start.slice(0, COMPARED_LETTERS));
+  if (!link) return shown === start;
+  // X shortens a link after its host, and hides the last one when it shows a card.
+  return shown.startsWith(start + letters(link[1]!)) || shown === start;
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
 export function draftLeftComposer(draft: Draft): void {
-  const key = textKey(draft.text);
-  if (key.length < MIN_KEY_LENGTH) return;
-  waiting.delete(key);
-  waiting.set(key, draft);
+  if (letters(draft.text).length < MIN_LETTERS) return;
+  waiting.delete(draft.text);
+  waiting.set(draft.text, draft);
   if (waiting.size > MAX_WAITING) waiting.delete(waiting.keys().next().value!);
 }
 
@@ -65,18 +70,18 @@ function postedAt(id: string): Date {
 export function postSeen(href: string | null | undefined, text: string): void {
   if (waiting.size === 0 || !href) return;
   const [, handle, id] = href.match(/^(?:https:\/\/(?:x|twitter)\.com)?\/(\w+)\/status\/(\d+)/) ?? [];
-  if (!handle || !id) return;
+  if (!handle || !id || linkedIds.has(id)) return;
   // The main menu links to the profile of the account that is signed in.
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
 
-  const shown = textKey(text);
-  for (const [key, draft] of waiting) {
-    const cut = key.length === KEY_LENGTH || /https?:\/\//i.test(draft.text);
-    if (cut ? !shown.startsWith(key) : shown !== key) continue;
-    const created = postedAt(id);
-    if (created.getTime() < draft.editedAt - CLOCK_SKEW_MS) continue;
-    waiting.delete(key);
-    onOwnPost?.({ draft, url: `https://x.com/${handle}/status/${id}`, postedAt: created });
-    return;
-  }
+  const created = postedAt(id);
+  const matches = [...waiting.values()].filter(
+    (draft) => created.getTime() >= draft.editedAt - CLOCK_SKEW_MS && isSameText(draft.text, text),
+  );
+  const draft = matches.at(-1);
+  if (!draft) return;
+  // Older drafts with the same text were earlier versions of this post.
+  for (const match of matches) waiting.delete(match.text);
+  linkedIds.add(id);
+  onOwnPost?.({ draft, url: `https://x.com/${handle}/status/${id}`, postedAt: created });
 }

@@ -344,7 +344,6 @@ function mountOverlay() {
 // Own posts
 // ---------------------------------------------------------------------------
 function onDraftLeft(): void {
-  lockPostedScore(latestText, latestScore);
   draftLeftComposer({
     text: latestText,
     score: latestScore,
@@ -356,6 +355,8 @@ function onDraftLeft(): void {
 }
 
 async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
+  // X-Ray shows this post with the score the panel showed.
+  lockPostedScore(draft.text, draft.score);
   try {
     // The counter runs per UTC day.
     const today = new Date().toISOString().slice(0, 10);

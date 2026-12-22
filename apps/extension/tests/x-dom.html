@@ -163,5 +163,22 @@
   newPost('/example/status/' + idAt(now + 5000), long.slice(0, 270));
   await settle();
   check(own.length === 3, 'match shortened links and cut long posts');
+  own.length = 0;
+  draftLeftComposer(draft('Read this: https://example.com/abandoned'));
+  newPost('/example/status/' + idAt(now + 6000), 'Read this carefully before making a decision');
+  await settle();
+  check(own.length === 0, 'a discarded link draft does not claim another post');
+  draftLeftComposer({ ...draft('Read this: https://example.com/final'), score: 72 });
+  const linked = idAt(now + 7000);
+  newPost('/example/status/' + linked, 'Read this: example.com/final');
+  newPost('/example/status/' + linked, 'Read this: example.com/final');
+  await settle();
+  check(own.length === 1 && own[0].draft.score === 72, 'the newest draft wins and a post counts once');
+  draftLeftComposer(draft('https://www.example.org/report Full numbers are available here'));
+  draftLeftComposer(draft('The whole story is here https://example.net/story'));
+  newPost('/example/status/' + idAt(now + 8000), 'example.org/report Full numbers are available here');
+  newPost('/example/status/' + idAt(now + 9000), 'The whole story is here');
+  await settle();
+  check(own.length === 3, 'match a post that starts with a link, and one whose link became a card');
   results.textContent = [...checks, 'Done'].join('\n');
 </script>

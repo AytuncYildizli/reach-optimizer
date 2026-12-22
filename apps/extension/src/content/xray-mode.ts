@@ -45,7 +45,7 @@ function normalizeForMatch(text: string): string {
 }
 
 /**
- * Called when a draft leaves the composer.
+ * Called when a draft shows up as a post.
  * Locks the score so X-Ray shows the exact same number as the overlay.
  */
 export function lockPostedScore(text: string, score: number): void {
