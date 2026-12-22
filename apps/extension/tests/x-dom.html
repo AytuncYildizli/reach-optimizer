@@ -19,6 +19,7 @@
 <script type="module">
   import { ComposerDetector, composerScope, placeOverlay } from '../src/content/composer-detector.ts';
   import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
+  import { OVERLAY_STYLES } from '../src/content/styles.ts';
 
   const results = document.querySelector('#results');
   const checks = [];
@@ -31,8 +32,20 @@
   const drafts = [];
   const slot = document.createElement('div');
   const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;bottom:0;right:0;width:0;height:0;overflow:visible';
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = `<style>${OVERLAY_STYLES}</style><div id="reachos-container"><div class="reachos-panel">
+    <div class="reachos-header"><button>Close</button></div><div style="height:3000px;position:relative;z-index:1"></div></div></div>`;
   slot.append(host);
   document.body.append(slot);
+  const panel = shadow.querySelector('.reachos-panel');
+  // X stacks two 52px buttons in the corner: 20px margin, 12px gap.
+  const xButtonsTop = innerHeight - 136;
+  function pinned() {
+    const { left, right, top, bottom } = panel.getBoundingClientRect();
+    return Math.abs(document.documentElement.clientWidth - 20 - right) < 1 && top >= 0 && bottom <= xButtonsTop
+      && document.elementFromPoint(left + 20, top + 60) === host;
+  }
   const detector = new ComposerDetector((editor, text) => {
     placeOverlay(host, slot, editor);
     drafts.push({ editor, text });
@@ -62,10 +75,15 @@
   await settle();
   check(drafts.at(-1)?.text === home.value, 'native textarea input');
   check(first && first === card.querySelector(pill), 'unchanged scans keep the same pill');
+  check(pinned(), 'panel sits at the window edge, above the X buttons');
+  panel.scrollTop = panel.scrollHeight;
+  const close = shadow.querySelector('button').getBoundingClientRect();
+  check(shadow.elementFromPoint(close.left + 2, close.top + 2)?.tagName === 'BUTTON', 'close button stays visible while the panel scrolls');
 
   const modal = document.createElement('div');
   modal.dataset.composer = 'v1';
   modal.setAttribute('role', 'dialog');
+  modal.style.cssText = 'position:relative;width:600px;contain:layout paint';
   const editor = document.createElement('textarea');
   const form = document.createElement('form');
   form.append(editor);
@@ -80,6 +98,7 @@
   await settle();
   check(drafts.at(-1)?.text === editor.value, 'dialog wins over inline and preserves line breaks');
   check(host.parentElement === modal && !host.closest('[aria-hidden]'), 'panel follows the active dialog');
+  check(pinned(), 'dialog neither moves nor clips the panel');
   check(composerScope(editor) === form && composerScope(home) === inline, 'isolate attachment scopes');
   check(!card.querySelector(pill), 'wait for a real action row');
 
@@ -98,7 +117,7 @@
   document.querySelector('#actions').append(actions.firstElementChild);
   await settle();
   check(drafts.at(-1)?.text === home.value, 'restore inline draft on dialog close');
-  check(host.parentElement === slot, 'return the same panel to the page');
+  check(host.parentElement === slot && pinned(), 'return the same panel to the page');
   check(card.querySelectorAll(pill).length === 1, 'restore a replaced action row exactly once');
 
   // Let the observer drain the pill insertion before changing only a text node.
