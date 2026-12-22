@@ -37,6 +37,7 @@ let latestClientAnalysis: AnalysisResult | null = null;
 // ---------------------------------------------------------------------------
 let latestText = "";
 let latestScore = 0;
+let latestStartedAt = 0;
 let latestEditedAt = 0;
 let latestPredictedReach = 0;
 let latestHasMedia = false;
@@ -348,6 +349,7 @@ function onDraftLeft(): void {
     text: latestText,
     score: latestScore,
     predictedReach: latestPredictedReach,
+    startedAt: latestStartedAt,
     editedAt: latestEditedAt,
   });
   // The post can be on the page before the composer is cleared.
@@ -530,6 +532,7 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string): voi
   latestClientAnalysis = result;
 
   // Keep module-level state in sync for post tracker and server requests
+  if (!latestText) latestStartedAt = Date.now();
   latestText = text;
   latestScore = result.score;
   latestEditedAt = Date.now();

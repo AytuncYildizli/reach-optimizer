@@ -51,6 +51,11 @@ function findComposer(current: HTMLElement | null): HTMLElement | null {
     ?? candidates[0] ?? null;
 }
 
+// Native textareas update value, while Draft.js renders line breaks in the DOM.
+function readText(editor: HTMLElement): string {
+  return (editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText).trim();
+}
+
 type OnTextChange = (composer: HTMLElement | null, text: string) => void;
 
 export class ComposerDetector {
@@ -60,6 +65,8 @@ export class ComposerDetector {
   private mediaObserver: MutationObserver | null = null;
   private currentComposer: HTMLElement | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The text last given to the callback for the current composer. */
+  private reported = '';
 
   constructor(onTextChange: OnTextChange) {
     this.onTextChange = onTextChange;
@@ -101,6 +108,7 @@ export class ComposerDetector {
     // Clear any pending analysis of the previous draft before the next debounce.
     if (this.currentComposer) {
       this.detachComposer();
+      this.reported = '';
       this.onTextChange(composer, '');
     }
     this.currentComposer = composer;
@@ -135,13 +143,20 @@ export class ComposerDetector {
 
   private handleTextChange = (): void => {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    // Report a cleared editor at once. A post was sent, and the next draft can
+    // start before the timer below runs.
+    if (this.reported && this.currentComposer?.isConnected && !readText(this.currentComposer)) {
+      this.debounceTimer = null;
+      this.reported = '';
+      this.onTextChange(this.currentComposer, '');
+      return;
+    }
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
       const editor = this.currentComposer;
       if (!editor?.isConnected) return;
-      // Native textareas update value, while Draft.js renders line breaks in the DOM.
-      const text = editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText;
-      this.onTextChange(editor, text.trim());
+      this.reported = readText(editor);
+      this.onTextChange(editor, this.reported);
     }, 300);
   };
 }

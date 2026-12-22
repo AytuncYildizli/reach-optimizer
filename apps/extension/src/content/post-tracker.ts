@@ -11,7 +11,8 @@ export interface Draft {
   text: string;
   score: number;
   predictedReach: number;
-  /** When the text was last edited (ms). */
+  /** When the empty composer got its first text, and the last edit (ms). */
+  startedAt: number;
   editedAt: number;
 }
 
@@ -33,6 +34,8 @@ const POST_ID_EPOCH_MS = 1_288_834_974_657;
 /** Drafts that may have been posted, oldest first, by text. */
 const waiting = new Map<string, Draft>();
 const linkedIds = new Set<string>();
+/** When each post was first on this page, by ID. */
+const firstSeen = new Map<string, number>();
 let onOwnPost: ((post: OwnPost) => void) | null = null;
 
 export function setupPostTracker(callback: (post: OwnPost) => void): void {
@@ -44,14 +47,17 @@ function letters(text: string): string {
   return text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
 }
 
+// With https, with www, or a bare domain with a path.
+const LINK = /(?:https?:\/\/(?:www\.)?|\bwww\.)([^\s/?#]+)|((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?=\/\S)/iu;
+
 function isSameText(draft: string, shownText: string): boolean {
   const shown = letters(shownText.replace(/https?:\/\/|\bwww\./gi, ''));
-  const link = draft.match(/https?:\/\/(?:www\.)?([^\s/?#]+)/i);
+  const link = draft.match(LINK);
   const start = letters(link ? draft.slice(0, link.index) : draft);
   if (start.length >= COMPARED_LETTERS) return shown.startsWith(start.slice(0, COMPARED_LETTERS));
   if (!link) return shown === start;
   // X shortens a link after its host, and hides the last one when it shows a card.
-  return shown.startsWith(start + letters(link[1]!)) || shown === start;
+  return shown.startsWith(start + letters(link[1] ?? link[2]!)) || shown === start;
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
@@ -68,15 +74,20 @@ function postedAt(id: string): Date {
 
 /** Call for every post on the page. `href` is the post's own link. */
 export function postSeen(href: string | null | undefined, text: string): void {
-  if (waiting.size === 0 || !href) return;
+  if (!href) return;
   const [, handle, id] = href.match(/^(?:https:\/\/(?:x|twitter)\.com)?\/(\w+)\/status\/(\d+)/) ?? [];
-  if (!handle || !id || linkedIds.has(id)) return;
+  if (!handle || !id) return;
+  if (!firstSeen.has(id)) firstSeen.set(id, Date.now());
+  if (waiting.size === 0 || linkedIds.has(id)) return;
   // The main menu links to the profile of the account that is signed in.
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
 
   const created = postedAt(id);
   const matches = [...waiting.values()].filter(
-    (draft) => created.getTime() >= draft.editedAt - CLOCK_SKEW_MS && isSameText(draft.text, text),
+    (draft) =>
+      firstSeen.get(id)! >= draft.startedAt &&
+      created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
+      isSameText(draft.text, text),
   );
   const draft = matches.at(-1);
   if (!draft) return;

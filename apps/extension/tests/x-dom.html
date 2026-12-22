@@ -107,6 +107,16 @@
   text.firstChild.data = 'Reused card';
   await settle();
   check(card.querySelector(pill)?.textContent === '0', 'reused card honors locked score zero');
+  home.value = 'Sent';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  drafts.length = 0;
+  home.value = '';
+  home.dispatchEvent(new Event('input'));
+  home.value = 'Next draft';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  check(drafts.map(d => d.text).join() === ',Next draft', 'report a cleared editor before the next draft');
   home.value = 'Discarded';
   home.dispatchEvent(new Event('input'));
   inline.remove();
@@ -141,7 +151,7 @@
     post.querySelector('[lang]').textContent = words;
     document.body.append(post);
   }
-  const draft = words => ({ text: words, score: 61, predictedReach: 0, editedAt: now });
+  const draft = words => ({ text: words, score: 61, predictedReach: 0, startedAt: now, editedAt: now });
   const long = 'We cut onboarding from nine days to two by deleting steps nobody could explain to us. '.repeat(4);
   draftLeftComposer(draft('Shipping beats planning 🚀 most weeks'));
   draftLeftComposer(draft('Full numbers here: https://example.com/a/very/long/report'));
@@ -180,5 +190,21 @@
   newPost('/example/status/' + idAt(now + 9000), 'The whole story is here');
   await settle();
   check(own.length === 3, 'match a post that starts with a link, and one whose link became a card');
+  own.length = 0;
+  newPost('/example/status/' + idAt(Date.now() - 30000), 'This one was on the page before');
+  await settle();
+  draftLeftComposer({ ...draft('This one was on the page before'), startedAt: Date.now(), editedAt: Date.now() });
+  await settle();
+  check(own.length === 0, 'a post from before the draft is not its post');
+  for (const [i, [typed, shown]] of Object.entries([
+    ['Read www.example.com today please', 'Read example.com today please'],
+    ['Notes at example.org/a/long/path/to/the/page here', 'Notes at example.org/a/long/pa… here'],
+    ['We shipped it.Now we rest a little', 'We shipped it.Now we rest a little'],
+  ])) {
+    draftLeftComposer(draft(typed));
+    newPost('/example/status/' + idAt(now + 20000 + i * 1000), shown);
+  }
+  await settle();
+  check(own.length === 3, 'match links typed without https');
   results.textContent = [...checks, 'Done'].join('\n');
 </script>
