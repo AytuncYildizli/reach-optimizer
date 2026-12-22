@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
 import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
 import { computeForecast, formatNumber } from "./forecast-engine";
+import { AI_ICON, SIGNAL_ICONS } from "./signal-icons";
 
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
@@ -395,7 +396,7 @@ function timingText(status: 'good_now' | 'better_later' | 'off_peak' | null, mes
 }
 
 // ---------------------------------------------------------------------------
-// ScoreRing — the panel's one constant: idle button, minimized score, header
+// ScoreRing — idle button and minimized score
 // ---------------------------------------------------------------------------
 const TIER_COLORS: Record<ScoreTier, string> = {
   critical: "#f4212e",
@@ -428,6 +429,24 @@ function ScoreRing({ analysis }: { analysis: AnalysisResult | null }) {
 }
 
 // ---------------------------------------------------------------------------
+// ScoreWaves — the score as reach: the higher it is, the more waves light up
+// ---------------------------------------------------------------------------
+const WAVES = Array.from({ length: 16 }, (_, i) => i);
+
+function ScoreWaves({ score }: { score: number }) {
+  return (
+    <div className="reachos-waves" role="img" aria-label={t('scoreLabel', { n: score })}>
+      <span className={score > 99 ? 'reachos-long' : undefined}>
+        {/* The hidden final score sets the size, so the waves fit it and stay still while the number counts. */}
+        <span className="reachos-final" aria-hidden="true">{score}</span>
+        {WAVES.map((i) => <i key={i} style={{ '--wave': i } as CSSProperties} />)}
+        <b><AnimatedScore value={score} /></b>
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // AnimatedScore — counts up/down when score changes
 // ---------------------------------------------------------------------------
 function AnimatedScore({ value }: { value: number }) {
@@ -454,35 +473,31 @@ function AnimatedScore({ value }: { value: number }) {
 }
 
 // ---------------------------------------------------------------------------
-// Meters — the four signal buckets
+// Buckets — points per signal group
 // ---------------------------------------------------------------------------
 const BUCKETS: SignalBucket[] = ['engagement', 'curiosity', 'dwell', 'risk'];
 
-function Meters({ signalScores, applicable }: {
+function Buckets({ signalScores, applicable }: {
   signalScores: Record<SignalName, SignalScore>;
   applicable: SignalName[];
 }) {
   return (
-    <div className="reachos-meters">
+    <dl className="reachos-buckets">
       {BUCKETS.map((bucket) => {
-        const inBucket = applicable.map((name) => signalScores[name]).filter((s) => s.bucket === bucket);
-        const value = inBucket.reduce((sum, s) => sum + s.score, 0);
-        const max = inBucket.reduce((sum, s) => sum + Math.abs(s.max), 0);
-        const width = max > 0 ? Math.min(100, (Math.abs(value) / max) * 100) : 0;
+        const value = applicable
+          .map((name) => signalScores[name])
+          .filter((s) => s.bucket === bucket)
+          .reduce((sum, s) => sum + s.score, 0);
         return (
           <div key={bucket}>
-            <div className="reachos-row">
-              <span className="reachos-muted">{t(bucket)}</span>
-              <strong>{bucket === 'risk' && value === 0 ? t('noRisk') : value > 0 ? `+${value}` : value}</strong>
-            </div>
-            {/* Red only for points lost. A small gain is still a gain. */}
-            <div className={`reachos-bar ${value < 0 ? 'loss' : ''}`}>
-              <div style={{ width: `${width}%` }} />
-            </div>
+            <dt className="reachos-muted">{t(bucket)}</dt>
+            <dd className={value < 0 ? 'reachos-bad' : undefined}>
+              {bucket === 'risk' && value === 0 ? t('noRisk') : value > 0 ? `+${value}` : value}
+            </dd>
           </div>
         );
       })}
-    </div>
+    </dl>
   );
 }
 
@@ -522,16 +537,21 @@ function Tips({ suggestions, signalScores }: { suggestions: Suggestion[]; signal
     <div className="reachos-section reachos-tips">
       {fixes === 0 ? <p className="reachos-good">{t('noIssues')}</p> : <h2>{t('fixFirst')}</h2>}
       {shown.map((tip) => (
-        <div key={tip.ruleId}>
-          <div className="reachos-row">
-            <strong className={tip.severity === 'positive' ? 'reachos-good' : undefined}>{tip.signal ? signalName(tip.signal) : tip.ruleId === 'server-ai-slop' ? t('aiCheck') : tip.title}</strong>
-            {tip.severity !== 'positive' && tip.gain > 0 && <span className="reachos-gain">{t('upTo', { n: tip.gain })}</span>}
+        <div key={tip.ruleId} className="reachos-tip">
+          <span className="reachos-tip-icon">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d={tip.signal ? SIGNAL_ICONS[tip.signal] : AI_ICON} /></svg>
+          </span>
+          <div>
+            <strong className={tip.severity === 'positive' ? 'reachos-good' : undefined}>
+              {tip.signal ? signalName(tip.signal) : tip.ruleId === 'server-ai-slop' ? t('aiCheck') : tip.title}
+            </strong>
+            {tip.severity !== 'positive' && tip.gain > 0 && <span className="reachos-muted"> {t('upTo', { n: tip.gain })}</span>}
+            <p>{tipText(tip.description)}</p>
           </div>
-          <p>{tipText(tip.description)}</p>
         </div>
       ))}
       {hidden > 0 && (
-        <button className="reachos-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <button className="reachos-link reachos-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? t('fewerTips') : t('moreTips', { n: hidden })}
         </button>
       )}
@@ -773,7 +793,11 @@ export function ScoreOverlay({ analysis, isServerPending, serverError, currentTe
 
   return (
     <div id="reachos-container" lang={getLocale()}>
-      <section className="reachos-panel" aria-label="ReachOS">
+      <section
+        className="reachos-panel"
+        aria-label="ReachOS"
+        style={{ '--score': analysis.score, '--tier': TIER_COLORS[analysis.tier] } as CSSProperties}
+      >
         <div className="reachos-header">
           <strong>ReachOS</strong>
           <span className="reachos-muted">Beta</span>
@@ -785,18 +809,16 @@ export function ScoreOverlay({ analysis, isServerPending, serverError, currentTe
           </button>
         </div>
 
-        <div className="reachos-score">
-          <span role="img" aria-label={t('scoreLabel', { n: analysis.score })}><ScoreRing analysis={analysis} /></span>
-          <div>
-            <strong>{t(`tier_${analysis.tier}`)}</strong>
-            {limited && <span className="reachos-warn" title={t('limitedScoreWhy')}>{t('limitedScore')}</span>}
-            <TimingIndicator />
-            <TrendingLine alignment={analysis.trendingAlignment} />
-          </div>
+        <ScoreWaves score={analysis.score} />
+        <div className="reachos-verdict">
+          <strong>{t(`tier_${analysis.tier}`)}</strong>
+          {limited && <span className="reachos-warn" title={t('limitedScoreWhy')}>{t('limitedScore')}</span>}
+          <TimingIndicator />
+          <TrendingLine alignment={analysis.trendingAlignment} />
+          {serverError && <span className="reachos-warn">{t('serverUnavailable')}</span>}
         </div>
-        {serverError && <p className="reachos-note">{t('serverUnavailable')}</p>}
 
-        <Meters signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
+        <Buckets signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
         <Tips suggestions={analysis.suggestions} signalScores={analysis.signalScores} />
         <ReplyCoachBanner />
         {currentText && (
