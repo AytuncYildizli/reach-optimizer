@@ -8,7 +8,7 @@ import type {
 } from '@reach/shared-types';
 import { fitBreakoutHead } from './breakout';
 import { prepareDataset, type HistoryPost, type ModelRow } from './dataset';
-import { buildFeatureRecord, externalLinkCount, guessLang, scorePost, topicTokens, zonedHourDow } from './features';
+import { SCORING_CONTRACT, buildFeatureRecord, externalLinkCount, guessLang, scorePost, topicTokens, zonedHourDow } from './features';
 import { reachFeatureRecord } from './reach-features';
 import { predictLogistic } from './ridge';
 import { wordCount } from '../signals/_helpers';
@@ -200,6 +200,7 @@ export function trainAccountModel(posts: HistoryPost[], options: TrainAccountOpt
   const model: AccountReachModel = {
     kind: 'account-log-impressions',
     version: 1,
+    scoringContract: SCORING_CONTRACT,
     status: passed ? 'calibrated' : 'uncalibrated',
     reason: study.holdout.reason,
     account,
@@ -553,6 +554,9 @@ export function score(draftText: string, meta: DraftScoreMeta = {}): DraftScore 
   }
   if (model.status !== 'calibrated') {
     return withheld(model.reason || 'Uncalibrated. Reach numbers stay hidden until the model beats your rolling median on held-out posts.');
+  }
+  if (model.scoringContract !== SCORING_CONTRACT) {
+    return withheld('This model was trained on older scoring rules. Run `reach train` again.');
   }
   const text = draftText ?? '';
   const flags = draftFlags(meta);

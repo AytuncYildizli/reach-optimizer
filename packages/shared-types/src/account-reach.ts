@@ -50,6 +50,8 @@ export interface AccountReachValidation {
 export interface AccountReachModel {
   kind: 'account-log-impressions';
   version: 1;
+  /** SCORING_CONTRACT at fit time. Missing on models saved before it existed. */
+  scoringContract?: number;
   status: 'calibrated' | 'uncalibrated';
   reason: string;
   account: string;

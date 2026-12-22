@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { forecastDraft } from '../forecast/draft';
+import { SCORING_CONTRACT } from '../forecast/features';
 import { parsePostsJson, prepareDataset, type HistoryPost } from '../forecast/dataset';
 import { zonedHourDow } from '../forecast/features';
 import { judgeLogMae, judgeTarget, runBacktest } from '../forecast/model';
@@ -251,6 +252,14 @@ describe('time-split model', () => {
     expect(forecast.reachHigh).not.toBeNull();
     expect(forecast.reachLow!).toBeLessThanOrEqual(forecast.predictedReach!);
     expect(forecast.predictedReach!).toBeLessThanOrEqual(forecast.reachHigh!);
+
+    // The same model saved by a version with other scoring rules, or before the number existed.
+    for (const scoringContract of [SCORING_CONTRACT + 1, undefined]) {
+      const stale = forecastDraft({ text: richText(200), hasMedia: false, model: { ...report.snapshot, scoringContract } });
+      expect(stale.status).toBe('uncalibrated');
+      expect(stale.predictedReach).toBeNull();
+      expect(stale.reason).toMatch(/older scoring rules/);
+    }
   });
 
   it('stays uncalibrated when impressions are independent of the text', () => {
