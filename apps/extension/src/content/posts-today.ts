@@ -45,7 +45,7 @@ export function getPostsToday(): number {
   return cached;
 }
 
-/** Bump the count after a successful Post click. */
+/** Bump the count when a new post by this account shows up. */
 export async function incrementPostsToday(): Promise<number> {
   // primePostsToday() now also handles day rollover, so increments after
   // midnight start the new day from the correct (zero or stored) baseline.

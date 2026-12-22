@@ -5,6 +5,7 @@
 
 import { ScoreEngine } from "@reach/rules-engine";
 import type { TweetInput } from "@reach/shared-types";
+import { postSeen } from "./post-tracker";
 
 const engine = new ScoreEngine();
 
@@ -44,7 +45,7 @@ function normalizeForMatch(text: string): string {
 }
 
 /**
- * Called by post-tracker when user posts a tweet.
+ * Called when a draft leaves the composer.
  * Locks the score so X-Ray shows the exact same number as the overlay.
  */
 export function lockPostedScore(text: string, score: number): void {
@@ -101,6 +102,11 @@ function extractTweetText(tweetEl: HTMLElement): string | null {
   const text = textEl.innerText.trim();
   if (!text || text.length < 5) return null;
   return text;
+}
+
+function postLink(tweetEl: HTMLElement): string | null | undefined {
+  return tweetEl.closest<HTMLElement>('[role="article"][data-href]')?.dataset.href
+    ?? ownElement(tweetEl, 'a[href*="/status/"] time')?.closest('a')?.getAttribute('href');
 }
 
 /**
@@ -203,6 +209,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
     scoredTweets.delete(tweetEl);
     return;
   }
+  postSeen(postLink(tweetEl), text);
 
   // Check if this tweet was posted by the user — use the frozen overlay score
   const exactKey = text.trim().replace(/\s+/g, ' ');
@@ -276,7 +283,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
 /**
  * Scan visible tweets and score them.
  */
-function scanTimeline(): void {
+export function scanTimeline(): void {
   const tweets = document.querySelectorAll<HTMLElement>(
     'article[data-testid="tweet"], [role="article"][data-href*="/status/"] > article'
   );

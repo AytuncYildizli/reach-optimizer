@@ -19,6 +19,7 @@
 <script type="module">
   import { ComposerDetector, composerScope, placeOverlay } from '../src/content/composer-detector.ts';
   import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
+  import { draftLeftComposer, setupPostTracker } from '../src/content/post-tracker.ts';
 
   const results = document.querySelector('#results');
   const checks = [];
@@ -123,5 +124,44 @@
   check(drafts.at(-1)?.text === legacy.innerText, 'legacy composer');
   check(!card.querySelector(pill), 'remove stale score for ineligible text');
   detector.stop();
+
+  // Own posts. IDs carry their creation time.
+  const nav = document.createElement('nav');
+  nav.innerHTML = '<a href="/Example">Profile</a>';
+  document.body.append(nav);
+  const own = [];
+  setupPostTracker(post => own.push(post));
+  const idAt = ms => String(BigInt(ms - 1288834974657) << 22n);
+  const now = Date.now();
+  function newPost(href, words) {
+    const post = document.createElement('div');
+    post.setAttribute('role', 'article');
+    post.dataset.href = href;
+    post.innerHTML = '<article role="none"><div dir="auto" lang="en"></div><div role="group"><div data-engagement-action="reply"></div></div></article>';
+    post.querySelector('[lang]').textContent = words;
+    document.body.append(post);
+  }
+  const draft = words => ({ text: words, score: 61, predictedReach: 0, editedAt: now });
+  const long = 'We cut onboarding from nine days to two by deleting steps nobody could explain to us. '.repeat(4);
+  draftLeftComposer(draft('Shipping beats planning 🚀 most weeks'));
+  draftLeftComposer(draft('Full numbers here: https://example.com/a/very/long/report'));
+  draftLeftComposer(draft(long));
+  newPost('/someone/status/' + idAt(now + 1000), 'Shipping beats planning most weeks');
+  newPost('/example/status/' + idAt(now - 3600000), 'Shipping beats planning most weeks');
+  newPost('/example/status/' + idAt(now + 1000), 'Shipping beats planning most weeks, they say');
+  await settle();
+  check(own.length === 0, 'ignore other accounts, older posts and other text');
+  const id = idAt(now + 2000);
+  newPost('/example/status/' + id, 'Shipping beats planning  most weeks');
+  await settle();
+  check(own.length === 1 && own[0].url === 'https://x.com/example/status/' + id && own[0].draft.score === 61, 'link a draft to its own post');
+  check(Math.abs(own[0]?.postedAt - now - 2000) < 1000, 'read the post time from its ID');
+  newPost('/example/status/' + idAt(now + 3000), 'Shipping beats planning most weeks');
+  await settle();
+  check(own.length === 1, 'link a draft once');
+  newPost('/example/status/' + idAt(now + 4000), 'Full numbers here: example.com/a/very/long/re…');
+  newPost('/example/status/' + idAt(now + 5000), long.slice(0, 270));
+  await settle();
+  check(own.length === 3, 'match shortened links and cut long posts');
   results.textContent = [...checks, 'Done'].join('\n');
 </script>
