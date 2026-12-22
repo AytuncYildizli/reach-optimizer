@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
-import { t } from "./i18n";
+import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
 import { computeForecast, formatNumber } from "./forecast-engine";
 
 // ---------------------------------------------------------------------------
@@ -38,6 +38,7 @@ function AutoOptimizeSection({
 
   const handleOptimize = async () => {
     setLoading(true);
+    setResults([]);
     setNoKeyError(false);
     setAlreadyGood(false);
 
@@ -183,89 +184,44 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
     }
   };
 
-  // Already optimized message
-  if (alreadyGood) {
-    return (
-      <div className="reachos-rewrite-section">
-        <div style={{ padding: '8px 10px', background: 'rgba(0,186,124,0.1)', borderRadius: 8, border: '1px solid rgba(0,186,124,0.3)' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#00ba7c', marginBottom: 2 }}>
-            Your tweet is already strong
-          </div>
-          <div style={{ fontSize: 10, color: '#71767b' }}>
-            AI couldn't find a higher-scoring variation. Try changing the content or adding a question.
-          </div>
-        </div>
-        <button className="reachos-rewrite-btn" onClick={() => { setAlreadyGood(false); setResults([]); }}
-          style={{ marginTop: '6px', background: 'transparent', border: '1px solid #2f3336', color: '#71767b' }}>
-          {t('runAgain')}
-        </button>
-      </div>
-    );
-  }
-
-  // No API key error
-  if (noKeyError) {
-    return (
-      <div className="reachos-rewrite-section">
-        <div style={{ padding: '8px 10px', background: 'rgba(255,212,0,0.1)', borderRadius: 8, border: '1px solid rgba(255,212,0,0.3)' }}>
-          <div style={{ fontSize: 11, color: '#8a6d00', lineHeight: 1.4 }}>
-            Add your Anthropic API key in the extension popup Settings tab to enable AI optimization.
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Show results
-  if (results.length > 0) {
-    return (
-      <div className="reachos-rewrite-section">
-        <div className="reachos-section-label">{t('autoOptResults')}</div>
-        <div className="reachos-autoopt-summary">
-          <span className="reachos-autoopt-badge">
-            {results.length} {t('variations')} {'\u00B7'} +{results[0].score - localBaseline} {t('improvement')}
-          </span>
-        </div>
-        {results.map((s, i) => (
-          <div key={i} className="reachos-rewrite-item" onClick={() => navigator.clipboard.writeText(s.text)}>
-            <div className="reachos-rewrite-header">
-              <span className="reachos-rewrite-score">
-                {i === 0 ? '\uD83C\uDFC6' : '\uD83D\uDFE2'} {s.score}
-              </span>
-              <span className="reachos-rewrite-delta positive">
-                +{s.score - localBaseline} {t('vsYours')}
-              </span>
-            </div>
-            <div className="reachos-rewrite-text">{s.text}</div>
-            <div className="reachos-rewrite-copy">{t('copy')}</div>
-          </div>
-        ))}
-        <button className="reachos-rewrite-btn" onClick={() => { setResults([]); setAlreadyGood(false); }}
-          style={{ marginTop: '6px', background: 'transparent', border: '1px solid #2f3336', color: '#71767b' }}>
-          {t('runAgain')}
-        </button>
-      </div>
-    );
-  }
-
-  // Default: show button
   return (
-    <div className="reachos-rewrite-section">
-      {loading ? (
-        <div className="reachos-autoopt-progress">
-          <div className="reachos-section-label">{t('autoOptimizing')}</div>
-          <div className="reachos-autoopt-bar-bg">
-            <div className="reachos-autoopt-bar" style={{ width: '60%' }} />
-          </div>
-          <div className="reachos-autoopt-round">Generating &amp; scoring variations...</div>
-        </div>
-      ) : (
-        <button className="reachos-rewrite-btn" onClick={handleOptimize} disabled={!text || text.length < 10}
-          style={{ background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)' }}>
-          {'\u2728'} {t('autoOptimize')}
-        </button>
+    <>
+      <button
+        className="reachos-btn primary"
+        onClick={handleOptimize}
+        disabled={loading || !text || text.length < 10}
+      >
+        {loading ? t('writing') : results.length > 0 || alreadyGood ? t('rewriteAgain') : t('rewrite')}
+      </button>
+      {alreadyGood && (
+        <p className="reachos-tool-result">
+          <strong>{t('alreadyStrong')}</strong> {t('alreadyStrongDetail')}
+        </p>
       )}
-    </div>
+      {noKeyError && <p className="reachos-tool-result">{t('needKey')}</p>}
+      {results.length > 0 && (
+        <div className="reachos-tool-result">
+          {results.map((s) => (
+            <CopyCard key={s.text} text={s.text} title={`${s.score}`} note={`+${s.score - localBaseline} ${t('vsYours')}`} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A generated text. Clicking it copies it. */
+function CopyCard({ text, title, note, copiedAtStart = false }: { text: string; title?: string; note?: string; copiedAtStart?: boolean }) {
+  const [copied, setCopied] = useState(copiedAtStart);
+  return (
+    <button
+      className="reachos-copy-card"
+      onClick={() => { navigator.clipboard.writeText(text).then(() => setCopied(true), () => {}); }}
+    >
+      {title && <span className="reachos-row"><strong>{title}</strong><span className="reachos-gain">{note}</span></span>}
+      <span>{text}</span>
+      <span className="reachos-link">{copied ? t('copied') : t('copy')}</span>
+    </button>
   );
 }
 
@@ -302,26 +258,14 @@ function ReplyCoachBanner() {
   if (!replyData || replyData.count === 0) return null;
 
   return (
-    <div className="reachos-reply-coach">
-      <div className="reachos-reply-coach-header">
-        <span className="reachos-reply-coach-icon">{'\uD83D\uDCAC'}</span>
-        <span className="reachos-reply-coach-text">
-          <strong>{replyData.count} {t('replyCoach')}</strong> on {replyData.tweets} tweets {'\u2014'} {t('replyCoachBoost')}
-        </span>
-      </div>
+    <div className="reachos-section">
+      <p>{t('replyCoach', { n: replyData.count, m: replyData.tweets })}</p>
       {replySuggestions.length === 0 ? (
-        <button className="reachos-reply-coach-btn" onClick={handleGetReplies} disabled={loading}>
-          {loading ? t('generating') : `\uD83D\uDCA1 ${t('getReplyIdeas')}`}
+        <button className="reachos-btn" onClick={handleGetReplies} disabled={loading}>
+          {loading ? t('writing') : t('getReplyIdeas')}
         </button>
       ) : (
-        <div className="reachos-reply-suggestions">
-          {replySuggestions.map((s, i) => (
-            <div key={i} className="reachos-reply-suggestion" onClick={() => navigator.clipboard.writeText(s)}>
-              {s}
-              <span className="reachos-rewrite-copy">{t('copy')}</span>
-            </div>
-          ))}
-        </div>
+        replySuggestions.map((s) => <CopyCard key={s} text={s} />)
       )}
     </div>
   );
@@ -333,7 +277,6 @@ function ReplyCoachBanner() {
 function SelfReplyGenerator({ text }: { text: string }) {
   const [selfReply, setSelfReply] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [copiedReply, setCopiedReply] = useState(false);
 
   const handleGenerate = () => {
     setLoading(true);
@@ -370,7 +313,6 @@ Return JSON: {"suggestions": ["self-reply"]}`,
             if (parsed.suggestions?.[0]) {
               setSelfReply(parsed.suggestions[0]);
               navigator.clipboard.writeText(parsed.suggestions[0]);
-              setCopiedReply(true);
               return;
             }
           } catch { /* fall through to server */ }
@@ -388,7 +330,6 @@ Return JSON: {"suggestions": ["self-reply"]}`,
               const reply = serverResponse.data.suggestions[0];
               setSelfReply(reply);
               navigator.clipboard.writeText(reply);
-              setCopiedReply(true);
             }
           }
         );
@@ -397,27 +338,22 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   };
 
   // Reset when text changes
-  useEffect(() => { setSelfReply(null); setCopiedReply(false); }, [text]);
+  useEffect(() => { setSelfReply(null); }, [text]);
 
   if (!text || text.length < 20) return null;
 
   return (
-    <div className="reachos-self-reply">
-      <div className="reachos-section-label">{t('selfReplyStrategy')}</div>
-      {selfReply ? (
-        <div className="reachos-reply-suggestion" onClick={() => { navigator.clipboard.writeText(selfReply); setCopiedReply(true); }}>
-          <div style={{ fontSize: '10px', color: '#ffd400', marginBottom: '4px', fontWeight: 600 }}>
-            {t('selfReplyInstruction')}
-          </div>
-          <div style={{ fontSize: '12px', lineHeight: 1.4 }}>{selfReply}</div>
-          <span className="reachos-rewrite-copy">{copiedReply ? t('copied') : t('copyAgain')}</span>
+    <>
+      <button className="reachos-btn" onClick={handleGenerate} disabled={loading}>
+        {loading ? t('writing') : t('firstReply')}
+      </button>
+      {selfReply && (
+        <div className="reachos-tool-result">
+          <p>{t('firstReplyHint')}</p>
+          <CopyCard text={selfReply} copiedAtStart />
         </div>
-      ) : (
-        <button className="reachos-rewrite-btn" onClick={handleGenerate} disabled={loading} style={{ background: 'linear-gradient(135deg, #00ba7c, #059669)' }}>
-          {loading ? t('generating') : `\uD83D\uDD04 ${t('generateSelfReply')}`}
-        </button>
       )}
-    </div>
+    </>
   );
 }
 
@@ -448,24 +384,18 @@ function TimingIndicator() {
 
   if (!message) return null;
 
-  const statusClass = status === 'good_now'
-    ? 'reachos-timing-good'
-    : status === 'better_later'
-      ? 'reachos-timing-later'
-      : 'reachos-timing-off';
+  return <span className={status === 'good_now' ? 'reachos-good' : undefined}>{timingText(status, message)}</span>;
+}
 
-  return (
-    <div className={`reachos-timing-indicator ${statusClass}`}>
-      <span className="reachos-timing-icon">
-        {status === 'good_now' ? '\u2705' : '\u23F0'}
-      </span>
-      <span className="reachos-timing-text">{message}</span>
-    </div>
-  );
+/** The API sends English sentences. Rebuild the known ones in the panel language. */
+function timingText(status: 'good_now' | 'better_later' | 'off_peak' | null, message: string): string {
+  if (status === 'good_now') return t('goodTimeNow');
+  const when = timeIn(message);
+  return when ? t('bestTime', { when }) : message;
 }
 
 // ---------------------------------------------------------------------------
-// Tier color and label mappings
+// ScoreRing — the panel's one constant: idle button, minimized score, header
 // ---------------------------------------------------------------------------
 const TIER_COLORS: Record<ScoreTier, string> = {
   critical: "#f4212e",
@@ -475,25 +405,32 @@ const TIER_COLORS: Record<ScoreTier, string> = {
   perfect: "#1d9bf0",
 };
 
-const TIER_LABELS: Record<ScoreTier, string> = {
-  critical: "Don't Post",
-  below_average: "Below Average",
-  good: "Average",
-  excellent: "Strong",
-  perfect: "Exceptional",
-};
+const RING_LENGTH = 2 * Math.PI * 22;
 
-const SEVERITY_ORDER: Record<string, number> = {
-  critical: 0,
-  warning: 1,
-  info: 2,
-  positive: 3,
-};
+function ScoreRing({ analysis }: { analysis: AnalysisResult | null }) {
+  // Without a score the ring is the extension icon.
+  const share = analysis ? analysis.score / 100 : 0.65;
+  return (
+    <span className="reachos-ring">
+      <svg aria-hidden="true" viewBox="0 0 52 52" fill="none" strokeWidth="4.5">
+        <circle cx="26" cy="26" r="22" stroke="#2f3336" />
+        <circle
+          className="reachos-ring-fill"
+          cx="26" cy="26" r="22"
+          stroke={analysis ? TIER_COLORS[analysis.tier] : '#00ba7c'}
+          strokeDasharray={`${share * RING_LENGTH} ${RING_LENGTH}`}
+          transform="rotate(-90 26 26)"
+        />
+      </svg>
+      {analysis && <span className="reachos-ring-number"><AnimatedScore value={analysis.score} /></span>}
+    </span>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // AnimatedScore — counts up/down when score changes
 // ---------------------------------------------------------------------------
-function AnimatedScore({ value, tier }: { value: number; tier: string }) {
+function AnimatedScore({ value }: { value: number }) {
   const [displayed, setDisplayed] = useState(value);
 
   useEffect(() => {
@@ -513,232 +450,130 @@ function AnimatedScore({ value, tier }: { value: number; tier: string }) {
     return () => clearInterval(interval);
   }, [value]);
 
-  return <span className={`reachos-score-number color-${tier}`}>{displayed}</span>;
+  return <>{displayed}</>;
 }
 
 // ---------------------------------------------------------------------------
-// ScoreCircle
+// Meters — the four signal buckets
 // ---------------------------------------------------------------------------
-function ScoreCircle({ score, tier }: { score: number; tier: ScoreTier }) {
-  const color = TIER_COLORS[tier];
-  const angle = (score / 100) * 360;
+const BUCKETS: SignalBucket[] = ['engagement', 'curiosity', 'dwell', 'risk'];
 
-  const gradientStyle = {
-    background: `conic-gradient(${color} 0deg, ${color} ${angle}deg, #2f3336 ${angle}deg)`,
-  };
-
+function Meters({ signalScores, applicable }: {
+  signalScores: Record<SignalName, SignalScore>;
+  applicable: SignalName[];
+}) {
   return (
-    <div className="reachos-score-section">
-      <div className="reachos-score-circle">
-        <div className="reachos-score-circle-bg" />
-        <div className="reachos-score-circle-fill" style={gradientStyle} />
-        <div className="reachos-score-circle-inner">
-          <AnimatedScore value={score} tier={tier} />
-          <div className="reachos-score-label">{t('reachScore')}</div>
-        </div>
-      </div>
-      <div className={`reachos-tier-label color-${tier}`}>
-        {TIER_LABELS[tier]}
-      </div>
+    <div className="reachos-meters">
+      {BUCKETS.map((bucket) => {
+        const inBucket = applicable.map((name) => signalScores[name]).filter((s) => s.bucket === bucket);
+        const value = inBucket.reduce((sum, s) => sum + s.score, 0);
+        const max = inBucket.reduce((sum, s) => sum + Math.abs(s.max), 0);
+        const width = max > 0 ? Math.min(100, (Math.abs(value) / max) * 100) : 0;
+        return (
+          <div key={bucket}>
+            <div className="reachos-row">
+              <span className="reachos-muted">{t(bucket)}</span>
+              <strong>{bucket === 'risk' && value === 0 ? t('noRisk') : value > 0 ? `+${value}` : value}</strong>
+            </div>
+            {/* Red only for points lost. A small gain is still a gain. */}
+            <div className={`reachos-bar ${value < 0 ? 'loss' : ''}`}>
+              <div style={{ width: `${width}%` }} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// BreakdownBars
+// Tips — biggest possible gain first
 // ---------------------------------------------------------------------------
-interface BucketEntry {
-  bucket: SignalBucket;
-  label: string;
-  value: number;
-  max: number;
-  signals: SignalScore[];
-  color: string;
-}
+const TIPS_SHOWN = 3;
 
-function getBarColor(percentage: number): string {
-  if (percentage >= 70) return "#00ba7c";
-  if (percentage >= 40) return "#ffd400";
-  return "#f4212e";
-}
-
-const BUCKET_ORDER: SignalBucket[] = ['engagement', 'curiosity', 'dwell', 'risk'];
-
-const BUCKET_LABELS: Record<SignalBucket, string> = {
-  engagement: 'Engagement',
-  curiosity: 'Curiosity',
-  dwell: 'Dwell',
-  risk: 'Risk',
+const SEVERITY_ORDER: Record<Suggestion['severity'], number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+  positive: 3,
 };
 
-function groupByBucket(
-  signalScores: Record<SignalName, SignalScore>,
-  applicable: SignalName[],
-): BucketEntry[] {
-  const groups: Record<SignalBucket, SignalScore[]> = {
-    engagement: [],
-    curiosity: [],
-    dwell: [],
-    risk: [],
-  };
-  for (const name of applicable) {
-    const s = signalScores[name];
-    groups[s.bucket].push(s);
-  }
-  return BUCKET_ORDER.map((bucket) => {
-    const signals = groups[bucket];
-    const value = signals.reduce((sum, s) => sum + s.score, 0);
-    const max = signals.reduce(
-      (sum, s) => sum + (bucket === 'risk' ? Math.abs(s.max) : s.max),
-      0,
-    );
-    const pct = max > 0 ? (Math.abs(value) / max) * 100 : 0;
-    const color = bucket === 'risk' ? '#f4212e' : getBarColor(pct);
-    return { bucket, label: BUCKET_LABELS[bucket], value, max, signals, color };
-  });
+/** Points the draft can still win on this signal, or win back when it is a penalty. */
+export function openPoints(signal: SignalScore | undefined): number {
+  if (!signal) return 0;
+  return signal.type === 'negative' ? -signal.score : signal.max - signal.score;
 }
 
-function BreakdownBars({
-  signalScores,
-  applicable,
-}: {
-  signalScores: Record<SignalName, SignalScore>;
-  applicable: SignalName[];
-}) {
-  const entries = groupByBucket(signalScores, applicable);
-
-  return (
-    <>
-      <div className="reachos-section-label">Signals</div>
-      <div className="reachos-breakdown">
-        {entries.map((entry) => {
-          const barWidth = entry.max > 0
-            ? (Math.abs(entry.value) / entry.max) * 100
-            : 0;
-          return (
-            <div key={entry.bucket} className="reachos-breakdown-item">
-              <span className="reachos-breakdown-label">{entry.label}</span>
-              <div className="reachos-breakdown-bar-bg">
-                <div
-                  className="reachos-breakdown-bar"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, barWidth))}%`,
-                    background: entry.color,
-                  }}
-                />
-              </div>
-              <span
-                className="reachos-breakdown-value"
-                style={{ color: entry.color }}
-              >
-                {entry.value > 0 ? `+${entry.value}` : entry.value}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
+export function rankTips(suggestions: Suggestion[], signalScores: Record<SignalName, SignalScore>) {
+  return suggestions
+    .map((tip) => ({ ...tip, gain: openPoints(tip.signal && signalScores[tip.signal]) }))
+    .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.gain - a.gain);
 }
 
-// ---------------------------------------------------------------------------
-// SuggestionList
-// ---------------------------------------------------------------------------
-function SuggestionList({ suggestions }: { suggestions: Suggestion[] }) {
-  if (suggestions.length === 0) {
-    return (
-      <div className="reachos-no-suggestions">{t('noIssues')}</div>
-    );
-  }
-
-  const sorted = [...suggestions].sort(
-    (a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9),
-  );
+function Tips({ suggestions, signalScores }: { suggestions: Suggestion[]; signalScores: Record<SignalName, SignalScore> }) {
+  const [expanded, setExpanded] = useState(false);
+  const ranked = rankTips(suggestions, signalScores);
+  const fixes = ranked.filter((tip) => tip.severity !== 'positive').length;
+  const first = ranked.slice(0, Math.min(TIPS_SHOWN, fixes));
+  const hidden = ranked.length - first.length;
+  const shown = expanded ? ranked : first;
 
   return (
-    <>
-      <div className="reachos-section-label">{t('suggestions')}</div>
-      <div className="reachos-suggestion-count">{suggestions.length} {suggestions.length !== 1 ? t('suggestions_plural') : t('suggestion')}</div>
-      <div className="reachos-suggestions">
-        {sorted.map((s) => (
-          <div key={s.ruleId} className={`reachos-suggestion ${s.severity}`}>
-            <div className="reachos-suggestion-title">{s.title}</div>
-            {s.description}
+    <div className="reachos-section reachos-tips">
+      {fixes === 0 ? <p className="reachos-good">{t('noIssues')}</p> : <h2>{t('fixFirst')}</h2>}
+      {shown.map((tip) => (
+        <div key={tip.ruleId}>
+          <div className="reachos-row">
+            <strong className={tip.severity === 'positive' ? 'reachos-good' : undefined}>{tip.signal ? signalName(tip.signal) : tip.ruleId === 'server-ai-slop' ? t('aiCheck') : tip.title}</strong>
+            {tip.severity !== 'positive' && tip.gain > 0 && <span className="reachos-gain">{t('upTo', { n: tip.gain })}</span>}
           </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// AISlopBadge
-// ---------------------------------------------------------------------------
-interface AISlopBadgeProps {
-  aiSlopScore: number | null;
-  isServerPending: boolean;
-  isServerEnhanced: boolean;
-}
-
-function getAiSlopVerdict(score: number): { className: string; label: string } {
-  if (score <= 20) return { className: "natural", label: t('natural') };
-  if (score <= 40) return { className: "mild", label: "Mild AI patterns" };
-  if (score <= 60) return { className: "moderate", label: "Moderate AI patterns" };
-  if (score <= 80) return { className: "high", label: "High AI probability" };
-  return { className: "obvious", label: "Obvious AI \u2014 Rewrite" };
-}
-
-function AISlopBadge({ aiSlopScore, isServerPending, isServerEnhanced }: AISlopBadgeProps) {
-  let badgeClass = "reachos-ai-badge";
-  let text: string;
-
-  if (aiSlopScore !== null) {
-    const verdict = getAiSlopVerdict(aiSlopScore);
-    badgeClass += ` ${verdict.className}`;
-    text = `${t('aiCheck')}: ${aiSlopScore}/100 \u2014 ${verdict.label}`;
-  } else if (isServerPending) {
-    badgeClass += " reachos-pending";
-    text = `${t('aiCheck')}: Analyzing...`;
-  } else {
-    text = `${t('aiCheck')}: ${t('typeMore')}`;
-  }
-
-  return (
-    <div className="reachos-ai-section">
-      <div className={badgeClass}>
-        <div className="reachos-ai-badge-text">{text}</div>
-      </div>
-      {isServerEnhanced && (
-        <div className="reachos-server-badge">
-          <div className="reachos-server-badge-dot" />
-          {t('aiEnhanced')}
+          <p>{tipText(tip.description)}</p>
         </div>
+      ))}
+      {hidden > 0 && (
+        <button className="reachos-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t('fewerTips') : t('moreTips', { n: hidden })}
+        </button>
       )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// TrendingBadge — shows when tweet aligns with a trending topic
+// AiCheckRow — how AI-written the draft sounds
 // ---------------------------------------------------------------------------
-function TrendingBadge({ alignment }: { alignment?: TrendingAlignment | null }) {
-  if (!alignment || !alignment.isAligned || alignment.matchedTrends.length === 0) {
-    return null;
-  }
+function aiVerdict(score: number) {
+  if (score <= 20) return t('ai_natural');
+  if (score <= 40) return t('ai_mild');
+  if (score <= 60) return t('ai_moderate');
+  if (score <= 80) return t('ai_high');
+  return t('ai_obvious');
+}
 
+function AiCheckRow({ analysis, isServerPending }: { analysis: AnalysisResult; isServerPending: boolean }) {
+  const { aiSlopScore, isServerEnhanced } = analysis;
   return (
-    <div className="reachos-trending-section">
-      {alignment.matchedTrends.map((trend) => (
-        <div key={trend.keyword} className="reachos-trending-badge">
-          <span className="reachos-trending-icon">{'\uD83D\uDD25'}</span>
-          <span className="reachos-trending-text">
-            Trending: {trend.name}
-          </span>
-          <span className="reachos-trending-bonus">+{alignment.bonusPoints}</span>
-        </div>
-      ))}
+    <div className="reachos-row reachos-line">
+      <span>{t('aiCheck')}</span>
+      <span className="reachos-muted" title={isServerEnhanced ? t('aiInScore') : undefined}>
+        {aiSlopScore != null
+          ? `${aiSlopScore}/100, ${aiVerdict(aiSlopScore)}`
+          : isServerPending ? t('checking') : t('notYet')}
+      </span>
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------
+// TrendingLine — shows when tweet aligns with a trending topic
+// ---------------------------------------------------------------------------
+function TrendingLine({ alignment }: { alignment?: TrendingAlignment | null }) {
+  if (!alignment?.isAligned) return null;
+  return alignment.matchedTrends.map((trend) => (
+    <span key={trend.keyword} className="reachos-good">
+      {t('trending', { name: trend.name })} +{alignment.bonusPoints}
+    </span>
+  ));
 }
 
 // ---------------------------------------------------------------------------
@@ -751,7 +586,7 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
   isQuoteTweet?: boolean;
 }) {
   const [forecast, setForecast] = useState<ReachForecastType | null>(null);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [accountHealth, setAccountHealth] = useState<AccountHealth | null>(null);
 
   useEffect(() => {
@@ -808,125 +643,84 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
 
   if (!forecast) return null;
 
-  const vsClass = (forecast.vsAverage ?? 1) >= 1.2
-    ? 'positive'
-    : (forecast.vsAverage ?? 1) <= 0.8
-      ? 'negative'
-      : 'neutral';
+  const calibrated = forecast.status === 'calibrated' && forecast.predictedReach != null;
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
   return (
-    <div className="reachos-forecast">
-      <div className="reachos-forecast-header">
-        <div className="reachos-section-label" style={{ padding: 0, margin: 0 }}>
-          {t('reachForecast')}
-        </div>
-        <button
-          className="reachos-minimize-btn"
-          onClick={() => setExpanded(!expanded)}
-          style={{ fontSize: '11px' }}
-        >
-          {expanded ? '\u25B2' : '\u25BC'}
-        </button>
-      </div>
-
-      {expanded && forecast.status === 'uncalibrated' && (
-        <div className="reachos-forecast-reach">
-          <div className="reachos-forecast-number" style={{ fontSize: '16px' }}>
-            {t('uncalibrated')}
-          </div>
-          <div className="reachos-forecast-range">{t('uncalibratedDetail')}</div>
-          {forecast.reason && (
-            <div className="reachos-forecast-footer">{forecast.reason}</div>
+    <div>
+      <button className="reachos-row reachos-line" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span>{t('reachForecast')}</span>
+        <span className="reachos-muted">
+          {calibrated ? formatNumber(forecast.predictedReach!) : t('notYet')}
+          <svg className="reachos-chevron" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" /></svg>
+        </span>
+      </button>
+      {expanded && !calibrated && <p className="reachos-detail" title={forecast.reason}>{t('uncalibratedDetail')}</p>}
+      {expanded && calibrated && (
+        <div className="reachos-detail">
+          {forecast.reachLow != null && forecast.reachHigh != null && (
+            <p>{formatNumber(forecast.reachLow)}–{formatNumber(forecast.reachHigh)} {t('estimatedReach')}</p>
           )}
-        </div>
-      )}
-
-      {expanded && forecast.status === 'calibrated' && forecast.predictedReach != null && forecast.reachLow != null && forecast.reachHigh != null && (
-        <>
-          <div className="reachos-forecast-reach">
-            <div className="reachos-forecast-number">
-              {formatNumber(forecast.predictedReach)}
-            </div>
-            <div className="reachos-forecast-range">
-              {formatNumber(forecast.reachLow)}–{formatNumber(forecast.reachHigh)} {t('estimatedReach').toLowerCase()}
-            </div>
-            {forecast.vsAverage != null && forecast.vsAverage !== 1.0 && (
-              <div className={`reachos-forecast-vs ${vsClass}`}>
-                {forecast.vsAverage >= 1.0 ? '\u25B2' : '\u25BC'} {forecast.vsAverage}x {t('vsYourAvg')}
-              </div>
-            )}
-          </div>
-
+          {forecast.vsAverage != null && forecast.vsAverage !== 1 && <p>{forecast.vsAverage}x {t('vsYourAvg')}</p>}
           {forecast.engagementRate != null && forecast.engagementLow != null && forecast.engagementHigh != null && (
-            <div className="reachos-forecast-range">
-              {t('engagementRate')} {pct(forecast.engagementRate)} ({pct(forecast.engagementLow)}–{pct(forecast.engagementHigh)})
-            </div>
+            <p>{t('engagementRate')} {pct(forecast.engagementRate)} ({pct(forecast.engagementLow)}–{pct(forecast.engagementHigh)})</p>
           )}
-
-          {forecast.scenarios.length > 0 && (
-            <>
-              <div className="reachos-section-label" style={{ padding: 0, marginBottom: '6px' }}>
-                {t('whatIf')}
-              </div>
-              <div className="reachos-whatif-list">
-                {forecast.scenarios.map((scenario) => (
-                  <WhatIfRow key={scenario.id} scenario={scenario} />
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="reachos-forecast-footer">
-            <span>
-              {`${t('basedOn')} ${forecast.dataPoints} ${t('trackedTweets')}`}
-            </span>
-            <div className="reachos-forecast-confidence">
-              <span>{Math.round(forecast.confidence * 100)}% {t('holdoutCoverage')}</span>
-              <div className="reachos-confidence-bar">
-                <div
-                  className="reachos-confidence-fill"
-                  style={{ width: `${Math.round(forecast.confidence * 100)}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </>
+          {forecast.scenarios.length > 0 && <strong>{t('whatIf')}</strong>}
+          {forecast.scenarios.map((scenario) => <WhatIfRow key={scenario.id} scenario={scenario} />)}
+          <p>
+            {t('basedOn', { n: forecast.dataPoints })}, {t('holdoutCoverage', { n: Math.round(forecast.confidence * 100) })}
+          </p>
+        </div>
       )}
     </div>
   );
 }
 
 function WhatIfRow({ scenario }: { scenario: WhatIfScenario }) {
-  const itemClass = scenario.alreadyApplied
-    ? 'reachos-whatif-item applied'
-    : scenario.id === 'combined'
-      ? 'reachos-whatif-item combined'
-      : 'reachos-whatif-item';
-
+  const { alreadyApplied, deltaPercent, predictedReach } = scenario;
   return (
-    <div className={itemClass}>
-      <span className="reachos-whatif-icon">{scenario.icon}</span>
-      <div className="reachos-whatif-text">
-        <div className="reachos-whatif-label">{scenario.label}</div>
-        <div className="reachos-whatif-desc">{scenario.description}</div>
-      </div>
-      <div className="reachos-whatif-delta">
-        {scenario.alreadyApplied ? (
-          <span className="reachos-whatif-applied-tag">{t('alreadyActive')}</span>
-        ) : (
-          <>
-            <div className={`reachos-whatif-delta-number ${scenario.deltaPercent > 0 ? 'positive' : scenario.deltaPercent < 0 ? 'negative' : 'neutral'}`}>
-              {scenario.deltaPercent > 0 ? '+' : ''}{scenario.deltaPercent}%
-            </div>
-            <div className="reachos-whatif-delta-reach">
-              {formatNumber(scenario.predictedReach)}
-            </div>
-          </>
-        )}
-      </div>
+    <div className="reachos-row" title={scenario.description}>
+      <span>{scenarioLabel(scenario)}</span>
+      <span className={!alreadyApplied && deltaPercent < 0 ? 'reachos-bad' : 'reachos-good'}>
+        {alreadyApplied
+          ? t('alreadyActive')
+          : `${deltaPercent > 0 ? '+' : ''}${deltaPercent}%, ${formatNumber(predictedReach)}`}
+      </span>
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Draft language — the scoring rules only match English words
+// ---------------------------------------------------------------------------
+const SCORED_LANGUAGES = ['en'];
+
+/**
+ * Chrome is never sure about a post of a few words, but its guess is often right.
+ * Trust an unsure guess when the text has letters English does not use, or when
+ * it is a language the user has set in the browser.
+ */
+function isUnscored(text: string, { isReliable, languages }: chrome.i18n.LanguageDetectionResult): boolean {
+  const guess = languages[0]?.language.split('-')[0];
+  if (!guess || guess === 'und' || SCORED_LANGUAGES.includes(guess)) return false;
+  return isReliable
+    || /(?![a-z])\p{L}/iu.test(text)
+    || navigator.languages.some((tag) => tag.split('-')[0] === guess);
+}
+
+function useLimitedScore(text: string): boolean {
+  const [limited, setLimited] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const words = text.replace(/https?:\/\/\S+|[@#$]\w+/g, ' ').trim();
+    try {
+      chrome.i18n.detectLanguage(words, (result) => {
+        if (!cancelled) setLimited(isUnscored(words, result));
+      });
+    } catch { /* extension context */ }
+    return () => { cancelled = true; };
+  }, [text]);
+  return limited;
 }
 
 // ---------------------------------------------------------------------------
@@ -944,91 +738,78 @@ interface ScoreOverlayProps {
   hasExternalLink?: boolean;
 }
 
-export function ScoreOverlay({ analysis, isServerPending, serverError, currentText, hasMedia = false, mediaType, isQuoteTweet, quotedMediaType }: ScoreOverlayProps) {
+export function ScoreOverlay({ analysis, isServerPending, serverError, currentText = '', hasMedia = false, mediaType, isQuoteTweet, quotedMediaType }: ScoreOverlayProps) {
   const [minimized, setMinimized] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const limited = useLimitedScore(currentText);
+
+  // Once there is a score, the hint has done its job.
+  useEffect(() => { if (analysis) setShowHint(false); }, [analysis]);
 
   // Hidden = completely invisible, show via extension popup later
   if (hidden) return null;
 
-  if (minimized && analysis) {
+  if (!analysis || minimized) {
     return (
-      <div id="reachos-container">
-        <div className="reachos-mini-badge" onClick={() => setMinimized(false)}>
-          <span className={`color-${analysis.tier}`}>{analysis.score}</span>
-        </div>
+      <div id="reachos-container" lang={getLocale()}>
+        <button
+          className="reachos-ring-btn"
+          aria-label={analysis ? t('openPanel', { n: analysis.score }) : t('readyLabel')}
+          aria-expanded={analysis ? false : showHint}
+          onClick={() => (analysis ? setMinimized(false) : setShowHint(!showHint))}
+        >
+          <ScoreRing analysis={analysis} />
+        </button>
+        {!analysis && showHint && (
+          <div className="reachos-hint">
+            <span>{t('ready')}</span>
+            <button className="reachos-link" onClick={() => setHidden(true)}>{t('hide')}</button>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div id="reachos-container">
-      <div className="reachos-panel">
-        {/* Header */}
+    <div id="reachos-container" lang={getLocale()}>
+      <section className="reachos-panel" aria-label="ReachOS">
         <div className="reachos-header">
-          <div className="reachos-logo">
-            <div className="reachos-dot" />
-            ReachOS
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <div className="reachos-badge">Beta</div>
-            {analysis && (
-              <button
-                className="reachos-minimize-btn"
-                onClick={() => setMinimized(true)}
-                title="Minimize"
-              >
-                &#x2212;
-              </button>
-            )}
-            <button
-              className="reachos-minimize-btn"
-              onClick={() => setHidden(true)}
-              title="Close"
-            >
-              &#x2715;
-            </button>
-          </div>
+          <strong>ReachOS</strong>
+          <span className="reachos-muted">Beta</span>
+          <button className="reachos-icon-btn" onClick={() => setMinimized(true)} aria-label={t('minimize')} title={t('minimize')}>
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10" /></svg>
+          </button>
+          <button className="reachos-icon-btn" onClick={() => setHidden(true)} aria-label={t('close')} title={t('close')}>
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
         </div>
 
-        {serverError && (
-          <div className="reachos-error">
-            {t('serverUnavailable')}
-          </div>
-        )}
-
-        {analysis === null ? (
-          <div className="reachos-idle">
-            {t('startTyping')}
-          </div>
-        ) : (
-          <>
-            <ScoreCircle score={analysis.score} tier={analysis.tier} />
-            <TrendingBadge alignment={analysis.trendingAlignment} />
+        <div className="reachos-score">
+          <span role="img" aria-label={t('scoreLabel', { n: analysis.score })}><ScoreRing analysis={analysis} /></span>
+          <div>
+            <strong>{t(`tier_${analysis.tier}`)}</strong>
+            {limited && <span className="reachos-warn" title={t('limitedScoreWhy')}>{t('limitedScore')}</span>}
             <TimingIndicator />
-            <BreakdownBars signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
-            <ReachForecastPanel
-              text={currentText ?? ''}
-              hasMedia={hasMedia}
-              mediaType={mediaType}
-              isQuoteTweet={isQuoteTweet}
-            />
-            <SuggestionList suggestions={analysis.suggestions} />
-            <ReplyCoachBanner />
-            {currentText && (
-              <AutoOptimizeSection text={currentText} originalScore={analysis.score} hasMedia={hasMedia} mediaType={mediaType} isQuoteTweet={isQuoteTweet} quotedMediaType={quotedMediaType} />
-            )}
-            {currentText && (
-              <SelfReplyGenerator text={currentText} />
-            )}
-            <AISlopBadge
-              aiSlopScore={analysis.aiSlopScore}
-              isServerPending={isServerPending}
-              isServerEnhanced={analysis.isServerEnhanced}
-            />
-          </>
+            <TrendingLine alignment={analysis.trendingAlignment} />
+          </div>
+        </div>
+        {serverError && <p className="reachos-note">{t('serverUnavailable')}</p>}
+
+        <Meters signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
+        <Tips suggestions={analysis.suggestions} signalScores={analysis.signalScores} />
+        <ReplyCoachBanner />
+        {currentText && (
+          <div className="reachos-section reachos-tools">
+            <AutoOptimizeSection text={currentText} originalScore={analysis.score} hasMedia={hasMedia} mediaType={mediaType} isQuoteTweet={isQuoteTweet} quotedMediaType={quotedMediaType} />
+            <SelfReplyGenerator text={currentText} />
+          </div>
         )}
-      </div>
+        <div className="reachos-section reachos-lines">
+          <ReachForecastPanel text={currentText} hasMedia={hasMedia} mediaType={mediaType} isQuoteTweet={isQuoteTweet} />
+          <AiCheckRow analysis={analysis} isServerPending={isServerPending} />
+        </div>
+      </section>
     </div>
   );
 }
