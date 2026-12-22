@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { LOCAL_PROGRAMS, askLocal, localStatus, requestLocalPermission, type LocalError, type LocalProgram } from '../local-ai';
 
 const STORE_ID = 'ligaanjkjpgaieabfmbeecehhhfoiecf';
+// A new temporary folder each time, so the command can be run again.
 const SETUP =
-  'git clone --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git && node reach-optimizer/tools/local-ai/install.mjs' +
-  (chrome.runtime.id === STORE_ID ? '' : ` --extension-id ${chrome.runtime.id}`);
+  '(cd "$(mktemp -d)" && git clone -q --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git . && node tools/local-ai/install.mjs' +
+  (chrome.runtime.id === STORE_ID ? ')' : ` --extension-id ${chrome.runtime.id})`);
 
 const ERRORS: readonly string[] = ['no_permission', 'no_helper', 'not_installed', 'signed_out', 'timeout'] satisfies LocalError[];
 const known = (error: LocalError): LocalError => (ERRORS.includes(error) ? error : 'failed');

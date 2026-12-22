@@ -49,17 +49,17 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 If you already use Claude Code or Codex on your computer, rewrites and first replies can run through it, with your own sign-in and plan. Choose it in the extension popup under **Settings → AI runs with**. Chrome asks for permission, then the popup shows a command to run once:
 
 ```bash
-git clone --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git && node reach-optimizer/tools/local-ai/install.mjs
+(cd "$(mktemp -d)" && git clone -q --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git . && node tools/local-ai/install.mjs)
 ```
 
-An extension cannot start programs, so this installs a small helper ([`tools/local-ai`](tools/local-ai)) that Chrome starts when you press a button. You can delete the clone afterwards.
+An extension cannot start programs, so this installs a small helper ([`tools/local-ai`](tools/local-ai)) that Chrome starts when you press a button. Run the command again to update it, or after you install another AI program.
 
 - The helper runs the `claude` or `codex` program you installed. It never reads or stores your sign-in, and it only answers the ReachOS extension.
 - Your draft is the only thing the AI gets. Claude Code runs without tools. Codex runs with its tools off and with personal files and the network blocked; if a tool runs anyway, the answer is dropped.
 - AI runs on a click only. The automatic AI check stays off, and drafts are not sent to the ReachOS server.
 - It needs Node.js 20 or newer. Tested on macOS. On Linux only Claude Code is offered, and that is untested. Windows is not supported yet.
 - For an unpacked build, copy the command from the popup: it includes your extension ID.
-- To remove it, run `install.mjs --uninstall`.
+- To remove it, run the same command with `--uninstall` after `install.mjs`.
 
 ### Smart Signals
 - **Trending Alignment** - Detects when your tweet matches trending topics (+5 bonus)

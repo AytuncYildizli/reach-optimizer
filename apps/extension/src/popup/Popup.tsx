@@ -585,6 +585,15 @@ function SettingsTab() {
             color: '#666',
           }}
         />
+        {/* With an API key, the Save button above stores this too. */}
+        {program && (
+          <button onClick={handleSave} style={{
+            width: '100%', padding: '6px 12px', marginBottom: 6, background: '#1d9bf0', color: '#fff',
+            border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+          }}>
+            {saved ? 'Saved!' : 'Save'}
+          </button>
+        )}
         <button onClick={handleTestServer} disabled={testing} style={{
           width: '100%', padding: '6px 12px', background: '#f5f5f5', color: '#666',
           border: '1px solid #eee', borderRadius: 8, fontSize: 11, cursor: 'pointer',
