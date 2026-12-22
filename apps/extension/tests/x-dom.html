@@ -19,7 +19,6 @@
 <script type="module">
   import { ComposerDetector, composerScope, placeOverlay } from '../src/content/composer-detector.ts';
   import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
-  import { draftLeftComposer, setupPostTracker } from '../src/content/post-tracker.ts';
 
   const results = document.querySelector('#results');
   const checks = [];
@@ -126,6 +125,7 @@
   detector.stop();
 
   // Own posts. IDs carry their creation time.
+  const { draftLeftComposer, setupPostTracker } = await import('../src/content/post-tracker.ts');
   const nav = document.createElement('nav');
   nav.innerHTML = '<a href="/Example">Profile</a>';
   document.body.append(nav);
