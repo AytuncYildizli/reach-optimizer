@@ -96,8 +96,12 @@ function tierForScore(score: number): ScoreTier {
  */
 function requestServerAnalysis(text: string): void {
   try {
-    chrome.storage.local.get(['authToken', 'anthropicKey'], (result) => {
+    chrome.storage.local.get(['authToken', 'anthropicKey', 'aiProvider'], (result) => {
       if (chrome.runtime.lastError) return;
+
+      // Claude Code or Codex on this computer: every request uses the user's
+      // plan, so AI runs on a click only. The draft is not sent to the server.
+      if (result.aiProvider) return;
 
       // BYOK takes precedence: the popup's BYOK promise is "AI features use
       // your key directly, no server upload." If the user has explicitly set

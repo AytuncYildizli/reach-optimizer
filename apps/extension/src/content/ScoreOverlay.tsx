@@ -8,8 +8,14 @@ import { AI_ICON, SIGNAL_ICONS } from "./signal-icons";
 
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
-// Uses user's own Anthropic key (BYOK) or falls back to server.
+// Uses the AI chosen in Settings, or falls back to server.
 // ---------------------------------------------------------------------------
+/** What to tell the user when Claude Code or Codex on their computer fails. */
+function localProblem(response: { local?: boolean; localError?: string } | undefined): string | null {
+  if (!response?.local) return null;
+  return t(response.localError === 'signed_out' ? 'localSignedOut' : 'localNoAnswer');
+}
+
 function AutoOptimizeSection({
   text,
   originalScore,
@@ -28,6 +34,7 @@ function AutoOptimizeSection({
   const [results, setResults] = useState<{ text: string; score: number }[]>([]);
   const [loading, setLoading] = useState(false);
   const [noKeyError, setNoKeyError] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [alreadyGood, setAlreadyGood] = useState(false);
   // Local baseline used both for filtering variations AND for the displayed
   // delta. The `originalScore` prop may include the server's AI/trending
@@ -35,12 +42,13 @@ function AutoOptimizeSection({
   // the local baseline is the apples-to-apples comparison.
   const [localBaseline, setLocalBaseline] = useState<number>(originalScore);
 
-  useEffect(() => { setResults([]); setNoKeyError(false); setAlreadyGood(false); }, [text]);
+  useEffect(() => { setResults([]); setNoKeyError(false); setProblem(null); setAlreadyGood(false); }, [text]);
 
   const handleOptimize = async () => {
     setLoading(true);
     setResults([]);
     setNoKeyError(false);
+    setProblem(null);
     setAlreadyGood(false);
 
     // 1. Score original with correct context
@@ -146,6 +154,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
               }
             );
           } else {
+            setProblem(localProblem(response));
             setLoading(false);
           }
         }
@@ -200,6 +209,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
         </p>
       )}
       {noKeyError && <p className="reachos-tool-result">{t('needKey')}</p>}
+      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
       {results.length > 0 && (
         <div className="reachos-tool-result">
           {results.map((s) => (
@@ -277,11 +287,14 @@ function ReplyCoachBanner() {
 // ---------------------------------------------------------------------------
 function SelfReplyGenerator({ text }: { text: string }) {
   const [selfReply, setSelfReply] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleGenerate = () => {
     setLoading(true);
-    const timeout = setTimeout(() => setLoading(false), 15000);
+    setProblem(null);
+    // Codex on the user's computer can take up to a minute.
+    const timeout = setTimeout(() => setLoading(false), 70000);
 
     const isTurkish = /[çşğüöıİŞÇÖÜĞ]/.test(text) || /\b(bir|ve|bu|ile|için|ama|da|de)\b/i.test(text);
     const lang = isTurkish ? 'Turkish' : 'English';
@@ -319,6 +332,15 @@ Return JSON: {"suggestions": ["self-reply"]}`,
           } catch { /* fall through to server */ }
         }
 
+        // The user chose their own computer, so do not send the text to the server.
+        const local = localProblem(response);
+        if (local) {
+          clearTimeout(timeout);
+          setLoading(false);
+          setProblem(local);
+          return;
+        }
+
         // Fallback to server
         chrome.runtime.sendMessage(
           { type: 'API_REQUEST', endpoint: '/api/suggest', method: 'POST',
@@ -339,7 +361,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   };
 
   // Reset when text changes
-  useEffect(() => { setSelfReply(null); }, [text]);
+  useEffect(() => { setSelfReply(null); setProblem(null); }, [text]);
 
   if (!text || text.length < 20) return null;
 
@@ -348,6 +370,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
       <button className="reachos-btn" onClick={handleGenerate} disabled={loading}>
         {loading ? t('writing') : t('firstReply')}
       </button>
+      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
       {selfReply && (
         <div className="reachos-tool-result">
           <p>{t('firstReplyHint')}</p>

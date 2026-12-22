@@ -44,6 +44,23 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
+#### Use Claude Code or Codex instead of an API key
+
+If you already use Claude Code or Codex on your computer, rewrites and first replies can run through it, with your own sign-in and plan. Choose it in the extension popup under **Settings → AI runs with**. Chrome asks for permission, then the popup shows a command to run once:
+
+```bash
+git clone --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git && node reach-optimizer/tools/local-ai/install.mjs
+```
+
+An extension cannot start programs, so this installs a small helper ([`tools/local-ai`](tools/local-ai)) that Chrome starts when you press a button. You can delete the clone afterwards.
+
+- The helper runs the `claude` or `codex` program you installed. It never reads or stores your sign-in, and it only answers the ReachOS extension.
+- Your draft is the only thing the AI gets. Claude Code runs without tools. Codex runs with its tools off and with personal files and the network blocked; if a tool runs anyway, the answer is dropped.
+- AI runs on a click only. The automatic AI check stays off, and drafts are not sent to the ReachOS server.
+- It needs Node.js 20 or newer. Tested on macOS. On Linux only Claude Code is offered, and that is untested. Windows is not supported yet.
+- For an unpacked build, copy the command from the popup: it includes your extension ID.
+- To remove it, run `install.mjs --uninstall`.
+
 ### Smart Signals
 - **Trending Alignment** - Detects when your tweet matches trending topics (+5 bonus)
 - **Posting Time Optimizer** - Shows whether now is a good time to post based on research-backed UTC windows
@@ -328,6 +345,8 @@ reach-optimizer/
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
 │   │   └── src/__tests__/      # 13 tests
 │   └── shared-types/           # TypeScript types for all packages
+├── tools/
+│   └── local-ai/               # Helper that runs Claude Code or Codex on the user's computer
 ├── docs/
 │   └── prd-self-learning-reach-engine.md
 ├── .env.example
@@ -371,6 +390,9 @@ reach-optimizer/
 ```bash
 # Package tests (104 passing: 91 rules-engine + 13 ai-checks)
 pnpm test
+
+# Local AI helper (7 tests, no install needed)
+node --test tools/local-ai/host.test.mjs
 
 # Rules engine only (124 tests)
 pnpm --filter @reach/rules-engine test
