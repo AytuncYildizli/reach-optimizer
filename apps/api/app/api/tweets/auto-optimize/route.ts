@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
 import { ScoreEngine } from '@reach/rules-engine';
-import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
+import { SAME_LANGUAGE } from '@reach/ai-checks';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // Allow up to 60s for multiple rounds
@@ -60,8 +60,8 @@ export async function POST(request: NextRequest) {
   let totalGenerated = 0;
 
   for (let round = 1; round <= maxRounds; round++) {
-    // Generate 3 variations of current best (pass originalText for language detection)
-    const variations = await generateVariations(env.ANTHROPIC_API_KEY, currentBest, round, originalText);
+    // Generate 3 variations of current best
+    const variations = await generateVariations(env.ANTHROPIC_API_KEY, currentBest, round);
     totalGenerated += variations.length;
 
     // Score each variation with the same media + quote context as the original.
@@ -105,10 +105,7 @@ export async function POST(request: NextRequest) {
   });
 }
 
-async function generateVariations(apiKey: string, seedText: string, round: number, originalText: string): Promise<string[]> {
-  const lang = detectLanguage(originalText);
-  const langInstruction = getLanguageInstruction(lang);
-
+async function generateVariations(apiKey: string, seedText: string, round: number): Promise<string[]> {
   const strategies = round === 1
     ? 'Version 1: Reorder to lead with the strongest existing claim. Version 2: Start with a question the tweet answers. Version 3: Make the hook more provocative while keeping the same framing.'
     : 'Rearrange the existing content more aggressively. Try different sentence structures. Each version should try a DIFFERENT arrangement of the SAME content.';
@@ -129,7 +126,7 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
       temperature,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
-${langInstruction}
+${SAME_LANGUAGE}
 
 WINNING PROFILE (from 200-experiment autoresearch optimization):
 - Tone: provocative and bold (0.77), NOT casual
@@ -152,7 +149,7 @@ Return ONLY valid JSON.`,
         content: `Round ${round}. Rewrite this tweet 3 ways in the SAME LANGUAGE as the original.
 
 ABSOLUTE RULES:
-1. Write in ${lang === 'tr' ? 'TURKISH' : 'ENGLISH'} — same language as the original
+1. SAME LANGUAGE as the original
 2. PRESERVE the original message, analogies, metaphors, and framing
 3. NEVER invent new facts, numbers, statistics, or claims
 4. NEVER replace the original's metaphor with a different one
