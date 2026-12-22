@@ -1,3 +1,5 @@
+import { askLocal, getLocalProgram } from "../local-ai";
+
 const DEFAULT_API_BASE = "https://reach-optimizer.vercel.app";
 
 type MessageType =
@@ -112,10 +114,18 @@ chrome.runtime.onMessage.addListener(
 );
 
 /**
- * Call Anthropic API directly using the user's own API key (true BYOK).
+ * Answer with the AI the user chose in Settings: Claude Code or Codex on this
+ * computer, or the Anthropic API with their own key (true BYOK).
  * No server needed — runs entirely in the extension.
  */
 async function handleDirectAnthropic(message: Message): Promise<unknown> {
+  const program = message.apiKeyOverride ? null : await getLocalProgram();
+  if (program) {
+    const answer = await askLocal(program, message.systemPrompt ?? "", message.userPrompt ?? "");
+    // `local` tells the panel not to fall back to the server.
+    return answer.ok ? { ok: true, local: true, data: { text: answer.text } } : { ok: false, local: true, localError: answer.error };
+  }
+
   // Prefer the explicit override (Settings "Test Key" passes the typed key
   // here so users can validate before saving). Fall back to stored key.
   const apiKey = message.apiKeyOverride?.trim() || (await getAnthropicKey());

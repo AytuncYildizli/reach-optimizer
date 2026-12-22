@@ -28,6 +28,7 @@ import { predictBlockAuthor } from './block-author';
 import { predictMuteAuthor } from './mute-author';
 import { predictReport } from './report';
 import { predictAdDisclosure } from './ad-disclosure';
+import { detectEngagementBait, excludeIneligibleHeads } from './engagement-bait';
 import { predictPostFrequency } from './post-frequency';
 import { predictTopicConsistency } from './topic-consistency';
 
@@ -61,11 +62,13 @@ export const signalPredictors: Record<SignalName, SignalPredictor> = {
   post_frequency: predictPostFrequency,
 };
 
+/** Predict every head, then drop the heads X ignores on engagement bait. */
 export function runAllSignals(ctx: PostContext): Record<SignalName, SignalScore> {
   const out = {} as Record<SignalName, SignalScore>;
   for (const name of SIGNAL_NAMES) {
     out[name] = signalPredictors[name](ctx);
   }
+  excludeIneligibleHeads(out, detectEngagementBait(ctx.text));
   return out;
 }
 
