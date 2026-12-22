@@ -144,7 +144,7 @@ pnpm --filter @reach/rules-engine backtest -- --snapshots snapshots.json
 pnpm --filter @reach/rules-engine backtest -- a.json b.json --study --timezone Europe/Istanbul
 ```
 
-`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
+`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on older scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
 
 ### Draftroom score
 

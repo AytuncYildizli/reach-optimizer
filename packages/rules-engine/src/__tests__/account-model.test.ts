@@ -150,6 +150,11 @@ describe('synthetic reach fixture', () => {
     expect(hidden.suggestions).toEqual([]);
     expect(JSON.stringify(hidden)).not.toMatch(/"low"/);
 
+    const older = score(text, { model: { ...signal.model, scoringContract: undefined }, hasMedia: true, mediaType: 'image', now });
+    expect(older.status).toBe('withheld');
+    expect(older.range).toBeNull();
+    expect(older.reason).toMatch(/older scoring rules/);
+
     const drift = trainAccountModel(driftPosts(), TRAIN);
     expect(drift.model.status).toBe('uncalibrated');
     expect(drift.model.weights.length + (drift.model.boost?.trees.length ?? 0)).toBeGreaterThan(0);
