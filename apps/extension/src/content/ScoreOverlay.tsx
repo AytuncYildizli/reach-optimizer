@@ -5,6 +5,9 @@ import { composerEngine as localEngine } from "./learned-weights";
 import { t } from "./i18n";
 import { computeForecast, formatNumber } from "./forecast-engine";
 
+/** The model sees the tweet, so it knows the language better than a guess in code would. */
+const SAME_LANGUAGE = 'Write in the language the original tweet is written in, whatever it is. Never translate it. A few English product names or terms do not make a tweet English.';
+
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
 // Uses user's own Anthropic key (BYOK) or falls back to server.
@@ -56,10 +59,6 @@ function AutoOptimizeSection({
       ? `\n\nTHIS TWEET LOSES POINTS ON:\n${failingRules.map((r, i) => `${i + 1}. ${r}`).join('\n')}\nFix these specific issues in your rewrites.`
       : '';
 
-    // 3. Detect language
-    const isTurkish = /[çşğüöıİŞÇÖÜĞ]/.test(text) || /\b(bir|ve|bu|ile|için|ama|da|de)\b/i.test(text);
-    const lang = isTurkish ? 'Turkish' : 'English';
-
     const systemPrompt = `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
 RULES:
@@ -71,11 +70,11 @@ RULES:
 - Add a call-to-action or question that invites replies (replies are 54x more valuable than likes in the X algorithm)
 - NEVER invent new facts, numbers, or claims not in the original
 - PRESERVE the original message and framing
-- Write in ${lang}
+- ${SAME_LANGUAGE}
 
 Return ONLY valid JSON.`;
 
-    const userPrompt = `Rewrite this tweet 3 ways. SAME LANGUAGE (${lang}).
+    const userPrompt = `Rewrite this tweet 3 ways, in its own language.
 
 RULES:
 1. PRESERVE the original message, analogies, and framing
@@ -339,16 +338,13 @@ function SelfReplyGenerator({ text }: { text: string }) {
     setLoading(true);
     const timeout = setTimeout(() => setLoading(false), 15000);
 
-    const isTurkish = /[çşğüöıİŞÇÖÜĞ]/.test(text) || /\b(bir|ve|bu|ile|için|ama|da|de)\b/i.test(text);
-    const lang = isTurkish ? 'Turkish' : 'English';
-
     // Try BYOK first (direct Anthropic)
     chrome.runtime.sendMessage(
       {
         type: 'DIRECT_ANTHROPIC',
-        systemPrompt: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. Write in ${lang}. Return ONLY valid JSON.`,
+        systemPrompt: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. ${SAME_LANGUAGE} Return ONLY valid JSON.`,
         userPrompt: `Write 1 self-reply for this tweet. RULES:
-1. SAME LANGUAGE as the original (${lang})
+1. SAME LANGUAGE as the original
 2. Reference a SPECIFIC concept from the original tweet
 3. Add ONE specific detail or pointed question about something in the tweet
 4. Under 200 characters, no emoji unless original has them

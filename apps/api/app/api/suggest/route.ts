@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
-import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
+import { SAME_LANGUAGE } from '@reach/ai-checks';
 
 // Force Node.js runtime (Anthropic SDK needs net/tls)
 export const runtime = 'nodejs';
@@ -13,9 +13,6 @@ import type { SuggestRequest, SuggestResponse, ErrorResponse } from '@reach/shar
  * Self-replies kickstart conversation threads (150x algorithm boost).
  */
 async function generateSelfReply(apiKey: string, tweetContent: string): Promise<string[]> {
-  const lang = detectLanguage(tweetContent);
-  const langInstruction = getLanguageInstruction(lang);
-
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -29,14 +26,14 @@ async function generateSelfReply(apiKey: string, tweetContent: string): Promise<
       temperature: 0.5,
       system: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. It MUST be directly related to the tweet content and in the SAME LANGUAGE.
 
-${langInstruction}
+${SAME_LANGUAGE}
 
 Return ONLY valid JSON.`,
       messages: [{
         role: 'user',
         content: `Write 1 self-reply for this tweet. STRICT RULES:
 
-1. SAME LANGUAGE as the original tweet — ${lang === 'tr' ? 'write in Turkish' : 'write in English'}
+1. SAME LANGUAGE as the original tweet
 2. The reply MUST reference a SPECIFIC concept, term, or claim from the original tweet
 3. Add ONE specific detail: a concrete follow-up fact, a surprising angle, or a pointed question about something mentioned in the tweet
 4. The reply must make ZERO sense without reading the original tweet — that's how specific it should be
@@ -66,12 +63,9 @@ Return JSON: {"suggestions": ["self-reply"]}`,
 }
 
 /**
- * Generate hook rewrite suggestions — inlined in route for reliable language detection.
+ * Generate hook rewrite suggestions.
  */
 async function generateHookSuggestions(apiKey: string, tweetContent: string): Promise<string[]> {
-  const lang = detectLanguage(tweetContent);
-  const langInstruction = getLanguageInstruction(lang);
-
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -85,7 +79,7 @@ async function generateHookSuggestions(apiKey: string, tweetContent: string): Pr
       temperature: 0.3,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
-${langInstruction}
+${SAME_LANGUAGE}
 
 WINNING PROFILE (from 200-experiment autoresearch):
 - Tone: provocative and bold (0.77), NOT casual
@@ -101,7 +95,7 @@ Return ONLY valid JSON.`,
         role: 'user',
         content: `Rewrite this tweet 3 ways. ABSOLUTE RULES:
 
-1. Write in ${lang === 'tr' ? 'TURKISH' : 'ENGLISH'} — SAME LANGUAGE as the original
+1. SAME LANGUAGE as the original
 2. PRESERVE the original message, analogies, metaphors, and framing
 3. NEVER invent new facts, numbers, statistics, or claims not in the original
 4. If the original has NO numbers/statistics, do NOT add any
