@@ -16,9 +16,15 @@ const DIALOG = '[role="dialog"], dialog';
 
 // X hides body siblings of its modal. Leave those attributes on the slot
 // and move the same shadow host so React keeps the user's panel state.
+// The modal has `contain: layout paint`, which would position and clip the panel
+// inside it. As a popover the host renders in the top layer, against the window.
 export function placeOverlay(host: HTMLElement, slot: HTMLElement, editor: HTMLElement | null): void {
   const parent = editor?.closest(DIALOG) ?? slot;
   if (host.parentElement !== parent) parent.appendChild(host);
+  if (!('showPopover' in host)) return; // before Chrome 114
+  host.popover ??= 'manual';
+  // Moving the host closes its popover.
+  if (!host.matches(':popover-open')) host.showPopover();
 }
 
 export function composerScope(editor: HTMLElement): HTMLElement {
