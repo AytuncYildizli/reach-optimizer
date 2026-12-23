@@ -61,6 +61,6 @@ export function aiCheckTip({ score, changes }: AiCheck): Suggestion | null {
     ruleId: 'server-ai-slop',
     severity: score > 60 ? 'warning' : 'info',
     title: 'AI check',
-    description: changes.map((c) => (c.quote ? `"${c.quote}": ${c.do}` : c.do)).join(' '),
+    description: changes.map((c) => (c.quote ? `"${c.quote}": ${c.do}` : c.do)).join('\n'),
   };
 }
