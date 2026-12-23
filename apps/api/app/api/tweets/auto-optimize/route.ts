@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 import { ScoreEngine } from '@reach/rules-engine';
 import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
 
@@ -113,9 +114,6 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
     ? 'Version 1: Reorder to lead with the strongest existing claim. Version 2: Start with a question the tweet answers. Version 3: Make the hook more provocative while keeping the same framing.'
     : 'Rearrange the existing content more aggressively. Try different sentence structures. Each version should try a DIFFERENT arrangement of the SAME content.';
 
-  // Lower temperature to reduce hallucination — 0.4 base, slight increase per round
-  const temperature = Math.min(0.4 + (round * 0.05), 0.6);
-
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -124,9 +122,7 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 1024,
-      temperature,
+      ...CLAUDE_REQUEST,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
 ${langInstruction}
@@ -173,7 +169,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`
 
   try {
     const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '{}';
+    const raw = claudeText(data) || '{}';
     const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
     const result = JSON.parse(cleaned);
     return (result.suggestions || []).filter((s: string) => s && s.length > 10 && s.length <= 280);

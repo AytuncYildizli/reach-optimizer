@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -37,9 +38,7 @@ export async function POST(request: NextRequest) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 512,
-        temperature: 0.7,
+        ...CLAUDE_REQUEST,
         system: 'You generate engaging reply templates for X/Twitter. Return ONLY valid JSON.',
         messages: [
           {
@@ -63,7 +62,7 @@ Return JSON: {"suggestions": ["reply1", "reply2", "reply3"]}`,
     }
 
     const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '{}';
+    const raw = claudeText(data) || '{}';
     const cleaned = raw
       .replace(/```json\n?/g, '')
       .replace(/```\n?/g, '')

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { prisma } from '@lib/db';
 import { env } from '@lib/env';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -66,9 +67,7 @@ Return ONLY a JSON array with this exact format, no other text:
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1024,
-        temperature: 0.7,
+        ...CLAUDE_REQUEST,
         messages: [{ role: 'user', content: userPrompt }],
       }),
     });
@@ -79,7 +78,7 @@ Return ONLY a JSON array with this exact format, no other text:
     }
 
     const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '';
+    const raw = claudeText(data);
 
     // Parse JSON from response (handle markdown code blocks)
     let jsonStr = raw.trim();

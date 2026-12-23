@@ -137,8 +137,6 @@ Return JSON: {"slopScore": 0-100, "reason": "brief reason"}
 0 = clearly human, 100 = obviously AI-generated.
 Look for: generic phrases, buzzwords, forced structure, lack of personality, "delve/leverage/landscape/paradigm/unleash".`,
         userPrompt: `Rate this tweet's AI slop level:\n"${text.replace(/"/g, '\\"')}"`,
-        maxTokens: 128,
-        temperature: 0.1,
       },
       (response) => {
         isServerPending = false;
