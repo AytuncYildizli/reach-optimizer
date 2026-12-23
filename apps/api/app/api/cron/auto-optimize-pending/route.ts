@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from '@lib/env';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 import { verifyCronAuth } from '@lib/cron-auth';
 import { ScoreEngine } from '@reach/rules-engine';
 import pg from 'pg';
@@ -135,9 +136,7 @@ async function generateVariations(
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 1024,
-        temperature: 0.8 + round * 0.05,
+        ...CLAUDE_REQUEST,
         system: `You are an elite X/Twitter ghostwriter. You rewrite tweets to maximize reach.
 
 WINNING PROFILE (from 200-experiment autoresearch optimization):
@@ -176,7 +175,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
 
     if (!response.ok) return [];
     const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '{}';
+    const raw = claudeText(data) || '{}';
     const cleaned = raw
       .replace(/```json\n?/g, '')
       .replace(/```\n?/g, '')

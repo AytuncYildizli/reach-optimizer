@@ -100,8 +100,6 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           type: 'DIRECT_ANTHROPIC',
           systemPrompt,
           userPrompt,
-          temperature: 0.4,
-          maxTokens: 1024,
         },
         (response) => {
           if (chrome.runtime.lastError) { setLoading(false); return; }
@@ -357,8 +355,6 @@ function SelfReplyGenerator({ text }: { text: string }) {
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
 Return JSON: {"suggestions": ["self-reply"]}`,
-        temperature: 0.5,
-        maxTokens: 256,
       },
       (response) => {
         if (response?.ok && response.data?.text) {
