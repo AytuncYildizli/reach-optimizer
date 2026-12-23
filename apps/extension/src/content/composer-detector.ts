@@ -104,7 +104,12 @@ export class ComposerDetector {
 
   private detectComposer = (): void => {
     const composer = findComposer(this.currentComposer);
-    if (composer === this.currentComposer) return;
+    if (composer === this.currentComposer) {
+      // A script can empty a native text box without any event. The page changes
+      // when a post is sent, so look again then.
+      if (composer instanceof HTMLTextAreaElement && this.live && !composer.value) this.handleTextChange();
+      return;
+    }
 
     // Clear any pending analysis of the previous draft before the next debounce.
     if (this.currentComposer) {
