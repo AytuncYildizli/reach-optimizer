@@ -33,9 +33,9 @@
   const host = document.createElement('div');
   slot.append(host);
   document.body.append(slot);
-  const detector = new ComposerDetector((editor, text) => {
+  const detector = new ComposerDetector((editor, text, finalText) => {
     placeOverlay(host, slot, editor);
-    drafts.push({ editor, text });
+    drafts.push({ editor, text, finalText });
   });
   detector.start();
   setupXRayMode();
@@ -117,6 +117,13 @@
   home.dispatchEvent(new Event('input'));
   await settle();
   check(drafts.map(d => d.text).join() === ',Next draft', 'report a cleared editor before the next draft');
+  drafts.length = 0;
+  home.value = 'Next draft, finished';
+  home.dispatchEvent(new Event('input'));
+  home.value = '';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  check(drafts[0]?.finalText === 'Next draft, finished', 'report the last keystrokes with a cleared editor');
   home.value = 'Discarded';
   home.dispatchEvent(new Event('input'));
   inline.remove();
@@ -206,5 +213,14 @@
   }
   await settle();
   check(own.length === 3, 'match links typed without https');
+  own.length = 0;
+  draftLeftComposer(draft('https://example.com/only-a-link'));
+  newPost('/example/status/' + idAt(now + 30000), '');
+  await settle();
+  check(own.length === 0, 'a link draft does not claim a picture post');
+  newPost('/example/status/' + idAt(now + 31000), '');
+  document.body.lastElementChild.querySelector('article').append('From example.com');
+  await settle();
+  check(own.length === 1, 'match a post that is only a link card');
   results.textContent = [...checks, 'Done'].join('\n');
 </script>

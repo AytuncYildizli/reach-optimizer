@@ -50,14 +50,17 @@ function letters(text: string): string {
 // With https, with www, or a bare domain with a path.
 const LINK = /(?:https?:\/\/(?:www\.)?|\bwww\.)([^\s/?#]+)|((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?=\/\S)/iu;
 
-function isSameText(draft: string, shownText: string): boolean {
+function isSameText(draft: string, shownText: string, card: HTMLElement): boolean {
   const shown = letters(shownText.replace(/https?:\/\/|\bwww\./gi, ''));
   const link = draft.match(LINK);
   const start = letters(link ? draft.slice(0, link.index) : draft);
   if (start.length >= COMPARED_LETTERS) return shown.startsWith(start.slice(0, COMPARED_LETTERS));
   if (!link) return shown === start;
+  const host = letters(link[1] ?? link[2]!);
   // X shortens a link after its host, and hides the last one when it shows a card.
-  return shown.startsWith(start + letters(link[1] ?? link[2]!)) || shown === start;
+  if (shown.startsWith(start + host)) return true;
+  // A post that is only a link has no text at all, so look for the host in the card.
+  return shown === start && (start !== '' || letters(card.textContent ?? '').includes(host));
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
@@ -72,8 +75,8 @@ function postedAt(id: string): Date {
   return new Date(Number(BigInt(id) >> 22n) + POST_ID_EPOCH_MS);
 }
 
-/** Call for every post on the page. `href` is the post's own link. */
-export function postSeen(href: string | null | undefined, text: string): void {
+/** Call for every post on the page. `href` is the post's own link, `card` its element. */
+export function postSeen(href: string | null | undefined, text: string, card: HTMLElement): void {
   if (!href) return;
   const [, handle, id] = href.match(/^(?:https:\/\/(?:x|twitter)\.com)?\/(\w+)\/status\/(\d+)/) ?? [];
   if (!handle || !id) return;
@@ -87,7 +90,7 @@ export function postSeen(href: string | null | undefined, text: string): void {
     (draft) =>
       firstSeen.get(id)! >= draft.startedAt &&
       created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
-      isSameText(draft.text, text),
+      isSameText(draft.text, text, card),
   );
   const draft = matches.at(-1);
   if (!draft) return;

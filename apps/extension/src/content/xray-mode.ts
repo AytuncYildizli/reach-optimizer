@@ -95,13 +95,10 @@ function actionBarFor(tweet: HTMLElement): HTMLElement | null {
   return null;
 }
 
-function extractTweetText(tweetEl: HTMLElement): string | null {
+function tweetText(tweetEl: HTMLElement): string {
   const textEl = ownElement(tweetEl, '[data-testid="tweetText"]')
     ?? ownElement(tweetEl, 'div[dir="auto"][lang]');
-  if (!textEl) return null;
-  const text = textEl.innerText.trim();
-  if (!text || text.length < 5) return null;
-  return text;
+  return textEl?.innerText.trim() ?? '';
 }
 
 function postLink(tweetEl: HTMLElement): string | null | undefined {
@@ -202,14 +199,14 @@ function createScorePill(score: number, _tier: string): HTMLElement {
  */
 function scoreTweet(tweetEl: HTMLElement): void {
   const previous = scoredTweets.get(tweetEl);
-  const text = extractTweetText(tweetEl);
+  const text = tweetText(tweetEl);
+  postSeen(postLink(tweetEl), text, tweetEl);
   const actionBar = actionBarFor(tweetEl);
-  if (!text || !actionBar) {
+  if (text.length < 5 || !actionBar) {
     previous?.pill.remove();
     scoredTweets.delete(tweetEl);
     return;
   }
-  postSeen(postLink(tweetEl), text);
 
   // Check if this tweet was posted by the user — use the frozen overlay score
   const exactKey = text.trim().replace(/\s+/g, ' ');

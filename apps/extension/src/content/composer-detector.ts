@@ -56,7 +56,8 @@ function readText(editor: HTMLElement): string {
   return (editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText).trim();
 }
 
-type OnTextChange = (composer: HTMLElement | null, text: string) => void;
+/** `finalText` comes with an empty `text`: what the editor held when it was cleared or closed. */
+type OnTextChange = (composer: HTMLElement | null, text: string, finalText?: string) => void;
 
 export class ComposerDetector {
   private onTextChange: OnTextChange;
@@ -65,8 +66,8 @@ export class ComposerDetector {
   private mediaObserver: MutationObserver | null = null;
   private currentComposer: HTMLElement | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The text last given to the callback for the current composer. */
-  private reported = '';
+  /** What the current composer holds, also before the callback has heard of it. */
+  private live = '';
 
   constructor(onTextChange: OnTextChange) {
     this.onTextChange = onTextChange;
@@ -108,8 +109,7 @@ export class ComposerDetector {
     // Clear any pending analysis of the previous draft before the next debounce.
     if (this.currentComposer) {
       this.detachComposer();
-      this.reported = '';
-      this.onTextChange(composer, '');
+      this.reportCleared(composer);
     }
     this.currentComposer = composer;
     if (!composer) return;
@@ -143,20 +143,25 @@ export class ComposerDetector {
 
   private handleTextChange = (): void => {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
-    // Report a cleared editor at once. A post was sent, and the next draft can
-    // start before the timer below runs.
-    if (this.reported && this.currentComposer?.isConnected && !readText(this.currentComposer)) {
-      this.debounceTimer = null;
-      this.reported = '';
-      this.onTextChange(this.currentComposer, '');
+    this.debounceTimer = null;
+    const editor = this.currentComposer;
+    if (!editor?.isConnected) return;
+    const text = readText(editor);
+    // Do not wait here: a post was sent, and the next draft can start at once.
+    if (!text && this.live) {
+      this.reportCleared(editor);
       return;
     }
+    this.live = text;
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
-      const editor = this.currentComposer;
-      if (!editor?.isConnected) return;
-      this.reported = readText(editor);
-      this.onTextChange(editor, this.reported);
+      if (editor.isConnected) this.onTextChange(editor, readText(editor));
     }, 300);
   };
+
+  private reportCleared(composer: HTMLElement | null): void {
+    const finalText = this.live;
+    this.live = '';
+    this.onTextChange(composer, '', finalText);
+  }
 }

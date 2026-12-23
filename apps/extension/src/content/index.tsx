@@ -37,6 +37,7 @@ let latestClientAnalysis: AnalysisResult | null = null;
 // ---------------------------------------------------------------------------
 let latestText = "";
 let latestScore = 0;
+let latestInput: TweetInput | null = null;
 let latestStartedAt = 0;
 let latestEditedAt = 0;
 let latestPredictedReach = 0;
@@ -335,23 +336,35 @@ function mountOverlay() {
 
   createRoot(container).render(<ScorePanel />);
 
-  return (editor: HTMLElement | null, text: string) => {
+  return (editor: HTMLElement | null, text: string, finalText?: string) => {
     placeOverlay(host, slot, editor);
-    onComposerTextChange(editor, text);
+    onComposerTextChange(editor, text, finalText);
   };
 }
 
 // ---------------------------------------------------------------------------
 // Own posts
 // ---------------------------------------------------------------------------
-function onDraftLeft(): void {
-  draftLeftComposer({
-    text: latestText,
-    score: latestScore,
-    predictedReach: latestPredictedReach,
-    startedAt: latestStartedAt,
-    editedAt: latestEditedAt,
-  });
+function onDraftLeft(text: string): void {
+  if (latestInput && text === latestText) {
+    draftLeftComposer({
+      text,
+      score: latestScore,
+      predictedReach: latestPredictedReach,
+      startedAt: latestStartedAt,
+      editedAt: latestEditedAt,
+    });
+  } else {
+    // The last keystrokes came right before the post, so they have no score yet.
+    const input = latestInput ?? { platform: "x", isThread: false, hasMedia: false };
+    draftLeftComposer({
+      text,
+      score: engine.evaluate({ ...input, text }).score,
+      predictedReach: 0,
+      startedAt: latestInput ? latestStartedAt : Date.now() - 1000,
+      editedAt: Date.now(),
+    });
+  }
   // The post can be on the page before the composer is cleared.
   scanTimeline();
 }
@@ -387,10 +400,11 @@ async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
 // ---------------------------------------------------------------------------
 // Composer detection callback
 // ---------------------------------------------------------------------------
-function onComposerTextChange(composerEl: HTMLElement | null, text: string): void {
+function onComposerTextChange(composerEl: HTMLElement | null, text: string, finalText = ""): void {
   // If text is empty, reset to idle state
   if (!composerEl || !text) {
-    if (latestText) onDraftLeft();
+    if (finalText) onDraftLeft(finalText);
+    latestInput = null;
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
     latestText = "";
@@ -532,7 +546,8 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string): voi
   latestClientAnalysis = result;
 
   // Keep module-level state in sync for post tracker and server requests
-  if (!latestText) latestStartedAt = Date.now();
+  if (!latestInput) latestStartedAt = Date.now();
+  latestInput = input;
   latestText = text;
   latestScore = result.score;
   latestEditedAt = Date.now();

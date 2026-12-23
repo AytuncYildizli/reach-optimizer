@@ -13,12 +13,8 @@ interface TrackedTweet {
   content: string;
   reachScore: number;
   tweetUrl?: string;
-  metrics?: {
-    views?: number;
-    likes?: number;
-    replies?: number;
-    retweets?: number;
-  };
+  /** The latest measurement, or nothing yet. */
+  metrics?: { views: number; likes: number; replies: number }[];
   createdAt: string;
 }
 
@@ -122,11 +118,7 @@ function MyTweets() {
         const truncated = tweet.content.length > 50
           ? tweet.content.slice(0, 50) + '...'
           : tweet.content;
-        const hasMetrics = tweet.metrics && (
-          tweet.metrics.views !== undefined ||
-          tweet.metrics.likes !== undefined ||
-          tweet.metrics.replies !== undefined
-        );
+        const metrics = tweet.metrics?.[0];
 
         return (
           <div
@@ -140,23 +132,11 @@ function MyTweets() {
               <span style={scoreBadgeStyle(tweet.reachScore)}>{tweet.reachScore}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12, color: '#333', lineHeight: 1.4 }}>{truncated}</div>
-                {hasMetrics ? (
+                {metrics ? (
                   <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                    {tweet.metrics!.views !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.views!)} views
-                      </span>
-                    )}
-                    {tweet.metrics!.likes !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.likes!)} likes
-                      </span>
-                    )}
-                    {tweet.metrics!.replies !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.replies!)} replies
-                      </span>
-                    )}
+                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.views)} views</span>
+                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.likes)} likes</span>
+                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.replies)} replies</span>
                   </div>
                 ) : (
                   <div style={{ fontSize: 10, color: '#999', marginTop: 4, fontStyle: 'italic' }}>
