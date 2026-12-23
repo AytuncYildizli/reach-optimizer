@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LOCALES } from '../content/i18n';
 
 const DEFAULT_API_BASE = 'https://reach-optimizer.vercel.app';
 
@@ -365,6 +366,7 @@ function StatusTab({ user, onSignOut }: { user: UserInfo; onSignOut: () => void 
 function SettingsTab() {
   const [apiBase, setApiBase] = useState('');
   const [anthropicKey, setAnthropicKey] = useState('');
+  const [locale, setLocale] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -376,6 +378,7 @@ function SettingsTab() {
       if (response?.apiBase) setApiBase(response.apiBase);
       if (response?.anthropicKey) setAnthropicKey(response.anthropicKey);
     });
+    chrome.storage.local.get('locale', (r) => setLocale((r.locale as string) ?? ''));
   }, []);
 
   const handleSave = () => {
@@ -427,7 +430,13 @@ function SettingsTab() {
     );
   };
 
+  const handleLocale = (value: string) => {
+    setLocale(value);
+    chrome.storage.local.set({ locale: value });
+  };
+
   const handleReset = () => {
+    handleLocale('');
     setApiBase(DEFAULT_API_BASE);
     setAnthropicKey('');
     chrome.runtime.sendMessage({ type: 'SET_SETTINGS', apiBase: '', anthropicKey: '' });
@@ -513,8 +522,20 @@ function SettingsTab() {
         </div>
       )}
 
+      <label style={{ display: 'block', borderTop: '1px solid #eee', padding: '12px 0', fontSize: 13, fontWeight: 700 }}>
+        Panel language
+        <select
+          value={locale}
+          onChange={(e) => handleLocale(e.target.value)}
+          style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', border: '1px solid #ddd', borderRadius: 8, fontSize: 12, background: '#fff', color: 'inherit' }}
+        >
+          <option value="">Automatic (same as X)</option>
+          {Object.entries(LOCALES).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+        </select>
+      </label>
+
       {/* Server URL (advanced, optional) */}
-      <div style={{ marginTop: 12, borderTop: '1px solid #eee', paddingTop: 12 }}>
+      <div style={{ borderTop: '1px solid #eee', paddingTop: 12 }}>
         <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4, color: '#666' }}>Advanced: Server URL</div>
         <div style={{ fontSize: 10, color: '#999', marginBottom: 6, lineHeight: 1.4 }}>
           Optional. Only needed if you self-host the API for account health tracking.

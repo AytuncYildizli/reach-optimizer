@@ -1,6 +1,6 @@
 /**
  * Reply Coach monitors the user's tweet pages for incoming replies
- * and nudges them to respond (reply-to-reply = 150x algorithm boost).
+ * and nudges them to respond.
  */
 
 export function setupReplyCoach() {
