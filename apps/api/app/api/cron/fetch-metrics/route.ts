@@ -17,12 +17,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Fetch all tracked tweets from the last 24 hours that have a tweet ID
+  // Tweets from the last 24 hours, plus older ones that were just registered:
+  // the extension registers a tweet when it sees it, which can be days later.
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const tweets = await prisma.trackedTweet.findMany({
     where: {
       xTweetId: { not: null },
-      postedAt: { gte: since },
+      OR: [{ postedAt: { gte: since } }, { createdAt: { gte: since }, metrics: { none: {} } }],
     },
     select: {
       id: true,

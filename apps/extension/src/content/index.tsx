@@ -3,10 +3,10 @@ import { createRoot } from "react-dom/client";
 import type { AnalysisResult, ScoreTier, TweetInput } from "@reach/shared-types";
 import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
-import { setupPostTracker } from "./post-tracker";
-import { getPostsToday, primePostsToday } from "./posts-today";
+import { draftLeftComposer, setupPostTracker, type OwnPost } from "./post-tracker";
+import { getPostsToday, incrementPostsToday, primePostsToday } from "./posts-today";
 import { setupReplyCoach } from "./reply-coach";
-import { setupXRayMode, lockPostedScore } from "./xray-mode";
+import { setupXRayMode, lockPostedScore, scanTimeline } from "./xray-mode";
 import { ScoreOverlay } from "./ScoreOverlay";
 import { OVERLAY_STYLES } from "./styles";
 
@@ -37,6 +37,9 @@ let latestClientAnalysis: AnalysisResult | null = null;
 // ---------------------------------------------------------------------------
 let latestText = "";
 let latestScore = 0;
+let latestInput: TweetInput | null = null;
+let latestStartedAt = 0;
+let latestEditedAt = 0;
 let latestPredictedReach = 0;
 let latestHasMedia = false;
 let latestMediaType: 'image' | 'video' | 'gif' | 'poll' | undefined;
@@ -333,18 +336,75 @@ function mountOverlay() {
 
   createRoot(container).render(<ScorePanel />);
 
-  return (editor: HTMLElement | null, text: string) => {
+  return (editor: HTMLElement | null, text: string, finalText?: string) => {
     placeOverlay(host, slot, editor);
-    onComposerTextChange(editor, text);
+    onComposerTextChange(editor, text, finalText);
   };
+}
+
+// ---------------------------------------------------------------------------
+// Own posts
+// ---------------------------------------------------------------------------
+function onDraftLeft(text: string): void {
+  if (latestInput && text === latestText) {
+    draftLeftComposer({
+      text,
+      score: latestScore,
+      predictedReach: latestPredictedReach,
+      startedAt: latestStartedAt,
+      editedAt: latestEditedAt,
+    });
+  } else {
+    // The last keystrokes came right before the post, so they have no score yet.
+    const input = latestInput ?? { platform: "x", isThread: false, hasMedia: false };
+    draftLeftComposer({
+      text,
+      score: engine.evaluate({ ...input, text }).score,
+      predictedReach: 0,
+      startedAt: latestInput ? latestStartedAt : Date.now() - 1000,
+      editedAt: Date.now(),
+    });
+  }
+  // The post can be on the page before the composer is cleared.
+  scanTimeline();
+}
+
+async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
+  // X-Ray shows this post with the score the panel showed.
+  lockPostedScore(draft.text, draft.score);
+  try {
+    // The counter runs per UTC day.
+    const today = new Date().toISOString().slice(0, 10);
+    if (postedAt.toISOString().startsWith(today)) void incrementPostsToday();
+    // Only signed-in users opted into server tracking. Signed-out users stay
+    // local: the tweet text never leaves the device.
+    const { authToken } = await chrome.storage.local.get("authToken");
+    if (!authToken) return;
+    chrome.runtime.sendMessage({
+      type: "API_REQUEST",
+      endpoint: "/api/tweets/track",
+      method: "POST",
+      body: {
+        content: draft.text,
+        reachScore: draft.score,
+        predictedReach: draft.predictedReach > 0 ? draft.predictedReach : undefined,
+        optimized: true,
+        tweetUrl: url,
+      },
+    });
+  } catch {
+    // Extension context lost: skip tracking.
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Composer detection callback
 // ---------------------------------------------------------------------------
-function onComposerTextChange(composerEl: HTMLElement | null, text: string): void {
+function onComposerTextChange(composerEl: HTMLElement | null, text: string, finalText = ""): void {
   // If text is empty, reset to idle state
   if (!composerEl || !text) {
+    if (finalText) onDraftLeft(finalText);
+    latestInput = null;
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
     latestText = "";
@@ -486,8 +546,11 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string): voi
   latestClientAnalysis = result;
 
   // Keep module-level state in sync for post tracker and server requests
+  if (!latestInput) latestStartedAt = Date.now();
+  latestInput = input;
   latestText = text;
   latestScore = result.score;
+  latestEditedAt = Date.now();
   latestHasMedia = hasMedia;
   latestMediaType = media.mediaType;
   latestIsQuoteTweet = quote.isQuoteTweet;
@@ -559,12 +622,7 @@ function init(): void {
   const detector = new ComposerDetector(updateOverlay);
   detector.start();
 
-  setupPostTracker(
-    () => latestText,
-    () => latestScore,
-    () => latestPredictedReach,
-    (text, score) => lockPostedScore(text, score),
-  );
+  setupPostTracker(onOwnPost);
 
   // Listen for forecast updates from the React component
   window.addEventListener('reachos-forecast-update', ((e: CustomEvent) => {

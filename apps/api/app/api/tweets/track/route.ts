@@ -48,12 +48,26 @@ export async function POST(request: NextRequest) {
   const rateLimited = applyRateLimit(request, userId);
   if (rateLimited) return rateLimited;
 
-  // 4. Extract x_tweet_id from URL
-  const tweetIdMatch = body.tweetUrl.match(/status\/(\d+)/);
-  const xTweetId = tweetIdMatch ? tweetIdMatch[1] : null;
+  // 4. The link must be a post by this user. Metrics of another account's post
+  //    would train the user's forecast on someone else's reach.
+  const [, handle, xTweetId] = body.tweetUrl.match(/^https:\/\/(?:x|twitter)\.com\/(\w+)\/status\/(\d+)/) ?? [];
+  if (!handle || !xTweetId) {
+    return NextResponse.json(
+      { success: false, error: 'tweetUrl must link to a post', code: 'VALIDATION_ERROR' },
+      { status: 400 },
+    );
+  }
 
   // 5. Save to DB
   try {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { xUsername: true } });
+    if (user?.xUsername.toLowerCase() !== handle.toLowerCase()) {
+      return NextResponse.json(
+        { success: false, error: 'tweetUrl must link to your own post', code: 'VALIDATION_ERROR' },
+        { status: 400 },
+      );
+    }
+
     const tracked = await prisma.trackedTweet.create({
       data: {
         userId,
@@ -63,6 +77,8 @@ export async function POST(request: NextRequest) {
         reachScore: body.reachScore,
         predictedReach: body.predictedReach ?? null,
         optimized: body.optimized ?? true,
+        // A post ID holds its creation time. The request can come later.
+        postedAt: new Date(Number(BigInt(xTweetId) >> BigInt(22)) + 1288834974657),
       },
     });
 

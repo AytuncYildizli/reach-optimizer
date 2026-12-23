@@ -107,6 +107,27 @@
   text.firstChild.data = 'Reused card';
   await settle();
   check(card.querySelector(pill)?.textContent === '0', 'reused card honors locked score zero');
+  home.value = 'Sent';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  drafts.length = 0;
+  home.value = '';
+  home.dispatchEvent(new Event('input'));
+  home.value = 'Next draft';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  check(drafts.map(d => d.text).join() === ',Next draft', 'report a cleared editor before the next draft');
+  const finals = [];
+  const second = new ComposerDetector((_editor, _text, finalText) => finals.push(finalText));
+  second.start();
+  await settle();
+  home.value = 'Next draft, finished';
+  home.dispatchEvent(new Event('input'));
+  home.value = '';
+  home.dispatchEvent(new Event('input'));
+  await settle();
+  second.stop();
+  check(finals.includes('Next draft, finished'), 'report the last keystrokes with a cleared editor');
   home.value = 'Discarded';
   home.dispatchEvent(new Event('input'));
   inline.remove();
@@ -123,5 +144,87 @@
   check(drafts.at(-1)?.text === legacy.innerText, 'legacy composer');
   check(!card.querySelector(pill), 'remove stale score for ineligible text');
   detector.stop();
+
+  // Own posts. IDs carry their creation time.
+  const { draftLeftComposer, setupPostTracker } = await import('../src/content/post-tracker.ts');
+  const nav = document.createElement('nav');
+  nav.innerHTML = '<a href="/Example">Profile</a>';
+  document.body.append(nav);
+  const own = [];
+  setupPostTracker(post => own.push(post));
+  const idAt = ms => String(BigInt(ms - 1288834974657) << 22n);
+  const now = Date.now();
+  function newPost(href, words) {
+    const post = document.createElement('div');
+    post.setAttribute('role', 'article');
+    post.dataset.href = href;
+    post.innerHTML = '<article role="none"><div dir="auto" lang="en"></div><div role="group"><div data-engagement-action="reply"></div></div></article>';
+    post.querySelector('[lang]').textContent = words;
+    document.body.append(post);
+  }
+  const draft = words => ({ text: words, score: 61, predictedReach: 0, startedAt: now, editedAt: now });
+  const long = 'We cut onboarding from nine days to two by deleting steps nobody could explain to us. '.repeat(4);
+  draftLeftComposer(draft('Shipping beats planning 🚀 most weeks'));
+  draftLeftComposer(draft('Full numbers here: https://example.com/a/very/long/report'));
+  draftLeftComposer(draft(long));
+  newPost('/someone/status/' + idAt(now + 1000), 'Shipping beats planning most weeks');
+  newPost('/example/status/' + idAt(now - 3600000), 'Shipping beats planning most weeks');
+  newPost('/example/status/' + idAt(now + 1000), 'Shipping beats planning most weeks, they say');
+  await settle();
+  check(own.length === 0, 'ignore other accounts, older posts and other text');
+  const id = idAt(now + 2000);
+  newPost('/example/status/' + id, 'Shipping beats planning  most weeks');
+  await settle();
+  check(own.length === 1 && own[0].url === 'https://x.com/example/status/' + id && own[0].draft.score === 61, 'link a draft to its own post');
+  check(Math.abs(own[0]?.postedAt - now - 2000) < 1000, 'read the post time from its ID');
+  newPost('/example/status/' + idAt(now + 3000), 'Shipping beats planning most weeks');
+  await settle();
+  check(own.length === 1, 'link a draft once');
+  newPost('/example/status/' + idAt(now + 4000), 'Full numbers here: example.com/a/very/long/re…');
+  newPost('/example/status/' + idAt(now + 5000), long.slice(0, 270));
+  await settle();
+  check(own.length === 3, 'match shortened links and cut long posts');
+  own.length = 0;
+  draftLeftComposer(draft('Read this: https://example.com/abandoned'));
+  newPost('/example/status/' + idAt(now + 6000), 'Read this carefully before making a decision');
+  await settle();
+  check(own.length === 0, 'a discarded link draft does not claim another post');
+  draftLeftComposer({ ...draft('Read this: https://example.com/final'), score: 72 });
+  const linked = idAt(now + 7000);
+  newPost('/example/status/' + linked, 'Read this: example.com/final');
+  newPost('/example/status/' + linked, 'Read this: example.com/final');
+  await settle();
+  check(own.length === 1 && own[0].draft.score === 72, 'the newest draft wins and a post counts once');
+  draftLeftComposer(draft('https://www.example.org/report Full numbers are available here'));
+  draftLeftComposer(draft('The whole story is here https://example.net/story'));
+  newPost('/example/status/' + idAt(now + 8000), 'example.org/report Full numbers are available here');
+  newPost('/example/status/' + idAt(now + 9000), 'The whole story is here');
+  await settle();
+  check(own.length === 3, 'match a post that starts with a link, and one whose link became a card');
+  own.length = 0;
+  newPost('/example/status/' + idAt(Date.now() - 30000), 'This one was on the page before');
+  await settle();
+  draftLeftComposer({ ...draft('This one was on the page before'), startedAt: Date.now(), editedAt: Date.now() });
+  await settle();
+  check(own.length === 0, 'a post from before the draft is not its post');
+  for (const [i, [typed, shown]] of Object.entries([
+    ['Read www.example.com today please', 'Read example.com today please'],
+    ['Notes at example.org/a/long/path/to/the/page here', 'Notes at example.org/a/long/pa… here'],
+    ['We shipped it.Now we rest a little', 'We shipped it.Now we rest a little'],
+  ])) {
+    draftLeftComposer(draft(typed));
+    newPost('/example/status/' + idAt(now + 20000 + i * 1000), shown);
+  }
+  await settle();
+  check(own.length === 3, 'match links typed without https');
+  own.length = 0;
+  draftLeftComposer(draft('https://example.com/only-a-link'));
+  newPost('/example/status/' + idAt(now + 30000), '');
+  await settle();
+  check(own.length === 0, 'a link draft does not claim a picture post');
+  newPost('/example/status/' + idAt(now + 31000), '');
+  document.body.lastElementChild.querySelector('article').append('From example.com');
+  await settle();
+  check(own.length === 1, 'match a post that is only a link card');
   results.textContent = [...checks, 'Done'].join('\n');
 </script>
