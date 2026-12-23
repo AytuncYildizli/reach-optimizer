@@ -100,8 +100,6 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           type: 'DIRECT_ANTHROPIC',
           systemPrompt,
           userPrompt,
-          temperature: 0.4,
-          maxTokens: 1024,
         },
         (response) => {
           if (chrome.runtime.lastError) { setLoading(false); return; }
@@ -357,8 +355,6 @@ function SelfReplyGenerator({ text }: { text: string }) {
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
 Return JSON: {"suggestions": ["self-reply"]}`,
-        temperature: 0.5,
-        maxTokens: 256,
       },
       (response) => {
         if (response?.ok && response.data?.text) {
@@ -681,11 +677,10 @@ interface AISlopBadgeProps {
 }
 
 function getAiSlopVerdict(score: number): { className: string; label: string } {
-  if (score <= 20) return { className: "natural", label: t('natural') };
-  if (score <= 40) return { className: "mild", label: "Mild AI patterns" };
-  if (score <= 60) return { className: "moderate", label: "Moderate AI patterns" };
-  if (score <= 80) return { className: "high", label: "High AI probability" };
-  return { className: "obvious", label: "Obvious AI \u2014 Rewrite" };
+  // The same bands as the prompt and the tip. It is about how the post reads, not who wrote it.
+  if (score <= 30) return { className: "natural", label: t('natural') };
+  if (score <= 60) return { className: "moderate", label: "Some signs of AI writing" };
+  return { className: "high", label: "Reads like AI" };
 }
 
 function AISlopBadge({ aiSlopScore, isServerPending, isServerEnhanced }: AISlopBadgeProps) {

@@ -6,7 +6,7 @@ import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
 // Force Node.js runtime (Anthropic SDK needs net/tls)
 export const runtime = 'nodejs';
 export const maxDuration = 30;
-import type { SuggestRequest, SuggestResponse, ErrorResponse } from '@reach/shared-types';
+import { CLAUDE_REQUEST, claudeText, type SuggestRequest, type SuggestResponse, type ErrorResponse } from '@reach/shared-types';
 
 /**
  * Generate a self-reply for the user to post immediately after their tweet.
@@ -24,9 +24,7 @@ async function generateSelfReply(apiKey: string, tweetContent: string): Promise<
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 512,
-      temperature: 0.5,
+      ...CLAUDE_REQUEST,
       system: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. It MUST be directly related to the tweet content and in the SAME LANGUAGE.
 
 ${langInstruction}
@@ -59,7 +57,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   }
 
   const data = await response.json();
-  const raw = data.content?.[0]?.text ?? '{}';
+  const raw = claudeText(data) || '{}';
   const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
   const result = JSON.parse(cleaned);
   return result.suggestions || [];
@@ -80,9 +78,7 @@ async function generateHookSuggestions(apiKey: string, tweetContent: string): Pr
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 512,
-      temperature: 0.3,
+      ...CLAUDE_REQUEST,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
 ${langInstruction}
@@ -128,7 +124,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
   }
 
   const data = await response.json();
-  const raw = data.content?.[0]?.text ?? '{}';
+  const raw = claudeText(data) || '{}';
   const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
   const result = JSON.parse(cleaned);
   return result.suggestions || [];

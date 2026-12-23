@@ -37,7 +37,7 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 ![X-Ray Mode](docs/screenshots/xray-mode.png)
 
 ### AI-Powered Analysis (BYOK)
-- **AI Slop Detection** - Flags AI-sounding language (28 weighted patterns + Claude verification)
+- **AI Slop Detection** - Says whether a post reads like AI wrote it, quotes the words that do it, and says what to change
 - **Hook Quality Assessment** - 6-dimension analysis of your opening line
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
