@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import type { AnalysisResult, ScoreTier, TweetInput } from "@reach/shared-types";
+import { AI_CHECK_SYSTEM, aiCheckPrompt, aiCheckTip, parseAiCheck, type AnalysisResult, type ScoreTier, type TweetInput } from "@reach/shared-types";
 import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
 import { setupPostTracker } from "./post-tracker";
@@ -132,11 +132,8 @@ function doBYOKSlopDetection(text: string): void {
     chrome.runtime.sendMessage(
       {
         type: 'DIRECT_ANTHROPIC',
-        systemPrompt: `You are an AI slop detector for X/Twitter. Score how AI-generated a tweet sounds.
-Return JSON: {"slopScore": 0-100, "reason": "brief reason"}
-0 = clearly human, 100 = obviously AI-generated.
-Look for: generic phrases, buzzwords, forced structure, lack of personality, "delve/leverage/landscape/paradigm/unleash".`,
-        userPrompt: `Rate this tweet's AI slop level:\n"${text.replace(/"/g, '\\"')}"`,
+        systemPrompt: AI_CHECK_SYSTEM,
+        userPrompt: aiCheckPrompt(text),
       },
       (response) => {
         isServerPending = false;
@@ -146,33 +143,24 @@ Look for: generic phrases, buzzwords, forced structure, lack of personality, "de
         if (requestText !== latestText) return;
 
         if (response?.ok && response.data?.text && latestClientAnalysis) {
-          try {
-            const cleaned = response.data.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-            const parsed = JSON.parse(cleaned);
-            const slopScore = typeof parsed.slopScore === 'number' ? parsed.slopScore : null;
-
-            if (slopScore !== null) {
-              // Apply slop penalty: high slop = point deduction
-              const slopDelta = slopScore > 60 ? -Math.round((slopScore - 60) * 0.15) : 0;
-              const merged = mergeServerResult(
-                latestClientAnalysis,
-                { aiSlopScore: slopScore, suggestions: slopScore > 60 ? [{
-                  ruleId: 'server-ai-slop',
-                  severity: 'warning' as const,
-                  title: 'AI Slop Detection',
-                  description: parsed.reason || 'Content sounds AI-generated. Add personal voice and specific details.',
-                }] : [] },
-                slopDelta,
-              );
-              // CRITICAL: Update latestScore so post-tracker captures the merged score
-              latestScore = merged.score;
-              if (setGlobalAnalysis) setGlobalAnalysis(merged);
-              if (setGlobalServerError) setGlobalServerError(false);
-              try {
-                chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
-              } catch { /* non-critical */ }
-            }
-          } catch { /* JSON parse failed — skip */ }
+          const check = parseAiCheck(response.data.text);
+          if (check) {
+            // Apply slop penalty: high slop = point deduction
+            const slopDelta = check.score > 60 ? -Math.round((check.score - 60) * 0.15) : 0;
+            const tip = aiCheckTip(check);
+            const merged = mergeServerResult(
+              latestClientAnalysis,
+              { aiSlopScore: check.score, suggestions: tip ? [tip] : [] },
+              slopDelta,
+            );
+            // CRITICAL: Update latestScore so post-tracker captures the merged score
+            latestScore = merged.score;
+            if (setGlobalAnalysis) setGlobalAnalysis(merged);
+            if (setGlobalServerError) setGlobalServerError(false);
+            try {
+              chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
+            } catch { /* non-critical */ }
+          }
         }
       },
     );
