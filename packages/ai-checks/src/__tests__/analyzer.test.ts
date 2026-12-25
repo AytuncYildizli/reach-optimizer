@@ -62,16 +62,22 @@ describe('parseHookQuality', () => {
 });
 
 describe('AIAnalyzer.fullAnalysis', () => {
-  it('keeps the slop check when rewrite generation fails', async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('runs the two checks and makes no rewrite call, whose result no caller reads', async () => {
     const analyzer = new AIAnalyzer('test-key');
     vi.spyOn(analyzer, 'analyzeSlop').mockResolvedValue({ score: 70, verdict: 'high', matches: [] });
     vi.spyOn(analyzer, 'assessHookQuality').mockResolvedValue(null);
-    vi.spyOn(analyzer, 'generateHookSuggestions').mockRejectedValue(new Error('upstream down'));
+    // Both checks are stubbed, so any request left is the rewrite call.
+    const network = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', network);
 
     const result = await analyzer.fullAnalysis('Let me delve into the landscape.');
 
+    expect(network).not.toHaveBeenCalled();
     expect(result.slopScore).toBe(70);
-    expect(result.hookSuggestions).toEqual([]);
     expect(result.serverRuleResults).toEqual([
       expect.objectContaining({ ruleId: 'server-ai-slop', triggered: true, points: -7 }),
     ]);
