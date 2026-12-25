@@ -26,10 +26,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const cached = await getCachedTrends(woeid);
-    const cacheAgeMs = Date.now() - cached.fetchedAt.getTime();
-    const cacheExpiresIn = Math.max(0, Math.round((15 * 60 * 1000 - cacheAgeMs) / 1000));
+    // A failed lookup expires after a minute, so a client does not hold on to it for the full window.
+    const cacheExpiresIn = Math.max(0, Math.round((cached.expiresAt.getTime() - Date.now()) / 1000));
     // An authenticated response must not sit in a shared cache.
-    return NextResponse.json({ success: true, data: { trends: cached.trends, fetchedAt: cached.fetchedAt.toISOString(), woeid: cached.woeid, cacheExpiresIn } } as TrendingResponse, { headers: { 'Cache-Control': `private, max-age=${cacheExpiresIn}` } });
+    return NextResponse.json({ success: true, data: { trends: cached.trends, fetchedAt: cached.fetchedAt.toISOString(), woeid: cached.woeid, cacheExpiresIn, stale: cached.stale } } satisfies TrendingResponse, { headers: { 'Cache-Control': `private, max-age=${cacheExpiresIn}` } });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to fetch trends', code: 'INTERNAL_ERROR' } satisfies ErrorResponse, { status: 500 });
   }

@@ -357,10 +357,10 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (231 passing: 113 rules-engine, 40 ai-checks, 69 api, 9 extension)
+# All tests (287 passing: 129 rules-engine, 41 ai-checks, 98 api, 19 extension)
 pnpm test
 
-# Rules engine only (113 tests)
+# Rules engine only (129 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers

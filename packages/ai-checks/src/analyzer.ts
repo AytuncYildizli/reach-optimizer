@@ -11,7 +11,6 @@ export interface ServerAnalysisResult {
   slopScore: number;
   slopVerdict: string;
   hookQuality: HookQualityResult | null;
-  hookSuggestions: string[];
   serverRuleResults: RuleResult[];
 }
 
@@ -106,12 +105,12 @@ export class AIAnalyzer {
   }
 
   async fullAnalysis(text: string): Promise<ServerAnalysisResult> {
-    // Run all checks in parallel
-    const [slopResult, hookQuality, hookSuggestions] = await Promise.all([
+    // Run both checks in parallel. Rewrites are not part of this: /api/analyze
+    // does not return them, so asking for them here was a paid call per
+    // analysis with nobody reading the answer.
+    const [slopResult, hookQuality] = await Promise.all([
       this.analyzeSlop(text),
       this.assessHookQuality(text),
-      // Rewrites are an extra: a failed call must not discard the two checks.
-      this.generateHookSuggestions(text).catch((): string[] => []),
     ]);
 
     // Convert AI results to RuleResult format for merging
@@ -144,7 +143,6 @@ export class AIAnalyzer {
       slopScore: slopResult.score,
       slopVerdict: slopResult.verdict,
       hookQuality,
-      hookSuggestions,
       serverRuleResults,
     };
   }
