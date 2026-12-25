@@ -62,6 +62,9 @@ export function detectSlopHeuristic(text: string): SlopResult {
   }
 
   const matches: SlopMatch[] = [];
+  // Phones and word processors type ’ where the patterns expect '. The swap
+  // keeps the length, so match positions still point into `text`.
+  const normalized = text.replace(/[‘’]/g, "'");
 
   for (const entry of SLOP_PATTERNS) {
     // Special handling for em dash counting: only trigger if >= 3 occurrences
@@ -79,7 +82,7 @@ export function detectSlopHeuristic(text: string): SlopResult {
       continue;
     }
 
-    const match = entry.pattern.exec(text);
+    const match = entry.pattern.exec(normalized);
     if (match) {
       matches.push({
         pattern: entry.label,
