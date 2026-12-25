@@ -21,6 +21,12 @@ export interface RateLimitConfig {
 export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   '/api/analyze': { windowMs: 60000, maxRequests: 10 },
   '/api/suggest': { windowMs: 60000, maxRequests: 5 },
+  // One request runs up to five model calls.
+  '/api/tweets/auto-optimize': { windowMs: 60000, maxRequests: 5 },
+  '/api/tweets/suggestions': { windowMs: 60000, maxRequests: 5 },
+  '/api/tweets/reply-suggestions': { windowMs: 60000, maxRequests: 5 },
+  // A cache miss is a paid upstream call.
+  '/api/trending': { windowMs: 60000, maxRequests: 10 },
   '/api/auth/login': { windowMs: 60000, maxRequests: 10 },
   '/api/auth/callback': { windowMs: 60000, maxRequests: 10 },
   default: { windowMs: 60000, maxRequests: 30 },

@@ -10,7 +10,11 @@ interface TrendingCache {
   woeid: number;
 }
 
-let trendingCache: TrendingCache | null = null;
+/** Regions cached at once. Callers choose the woeid, so the cache must be bounded. */
+const MAX_CACHED_REGIONS = 20;
+
+/** One entry per region: trends for one woeid are never served for another. */
+const trendingCache = new Map<number, TrendingCache>();
 
 async function fetchTrendsFromTwitterApi(woeid = 1): Promise<TrendingTopic[]> {
   const apiKey = env.TWITTER_API_IO_KEY;
@@ -25,25 +29,37 @@ async function fetchTrendsFromTwitterApi(woeid = 1): Promise<TrendingTopic[]> {
 }
 
 export async function getCachedTrends(woeid = 1): Promise<TrendingCache> {
-  const now = Date.now();
-  if (trendingCache && (now - trendingCache.fetchedAt.getTime()) < CACHE_TTL_MS) return trendingCache;
+  const cached = trendingCache.get(woeid);
+  if (cached && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL_MS) return cached;
   try {
     const trends = await fetchTrendsFromTwitterApi(woeid);
-    trendingCache = { trends, fetchedAt: new Date(), woeid };
-    return trendingCache;
+    const fresh: TrendingCache = { trends, fetchedAt: new Date(), woeid };
+    // Re-inserting moves the region to the newest slot; the oldest one makes room.
+    trendingCache.delete(woeid);
+    const oldest = trendingCache.keys().next().value;
+    if (trendingCache.size >= MAX_CACHED_REGIONS && oldest !== undefined) trendingCache.delete(oldest);
+    trendingCache.set(woeid, fresh);
+    return fresh;
   } catch (error) {
     console.error('[Trending] Fetch failed:', error);
-    if (trendingCache) return trendingCache;
-    return { trends: [], fetchedAt: new Date(), woeid };
+    return cached ?? { trends: [], fetchedAt: new Date(), woeid };
   }
 }
 
+/** Letters, marks, digits and underscore continue a word or a hashtag. Anything else ends it. */
+const WORD_CHAR = /[\p{L}\p{M}\p{N}_]/u;
+
+/**
+ * True when any occurrence of the keyword stands as its own word, with or
+ * without a leading `#`. "#artist" and "cartoons" do not contain the word "art".
+ */
 function hasWordMatch(text: string, keyword: string): boolean {
-  const idx = text.indexOf(keyword);
-  if (idx === -1) return false;
-  const before = idx > 0 ? text[idx - 1] : ' ';
-  const after = idx + keyword.length < text.length ? text[idx + keyword.length] : ' ';
-  return /[\s,.!?;:'"()\-\/\n\r#@]/.test(before) && /[\s,.!?;:'"()\-\/\n\r#@]/.test(after);
+  for (let idx = text.indexOf(keyword); idx !== -1; idx = text.indexOf(keyword, idx + 1)) {
+    const before = idx > 0 ? text[idx - 1] : ' ';
+    const after = idx + keyword.length < text.length ? text[idx + keyword.length] : ' ';
+    if (!WORD_CHAR.test(before) && !WORD_CHAR.test(after)) return true;
+  }
+  return false;
 }
 
 export function checkTrendingAlignment(text: string, trends: TrendingTopic[]): TrendingAlignment {
@@ -52,9 +68,7 @@ export function checkTrendingAlignment(text: string, trends: TrendingTopic[]): T
   const matchedTrends: TrendingTopic[] = [];
   for (const trend of trends) {
     if (trend.keyword.length <= 2) continue;
-    if (lowerText.includes(`#${trend.keyword}`) || hasWordMatch(lowerText, trend.keyword)) {
-      matchedTrends.push(trend);
-    }
+    if (hasWordMatch(lowerText, trend.keyword)) matchedTrends.push(trend);
   }
   return { isAligned: matchedTrends.length > 0, matchedTrends, bonusPoints: matchedTrends.length > 0 ? TRENDING_BONUS_POINTS : 0 };
 }

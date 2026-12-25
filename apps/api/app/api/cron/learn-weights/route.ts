@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@lib/db';
-import { analyzeRulePerformance, generateWeightAdjustments } from '@lib/weight-learner';
+import { generateWeightAdjustments } from '@lib/rule-performance';
+import { analyzeRulePerformance } from '@lib/weight-learner';
 import { verifyCronAuth } from '@lib/cron-auth';
 
 export const runtime = 'nodejs';
@@ -45,14 +46,16 @@ export async function GET(request: NextRequest) {
       if (perf.length > 0) {
         const adjustments = generateWeightAdjustments(perf);
 
+        // Saved even when empty: a signal that no longer earns an adjustment
+        // must lose the one stored by an earlier run.
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            personalizedWeights: adjustments,
+          },
+        });
+
         if (Object.keys(adjustments).length > 0) {
-          // Save personalized weights to User record
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              personalizedWeights: adjustments,
-            },
-          });
           usersUpdated++;
           console.log(
             `[learn-weights] User ${user.xUsername}: ${perf.length} rules analyzed, ${Object.keys(adjustments).length} weight adjustments saved`,

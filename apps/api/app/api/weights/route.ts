@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@lib/db';
 import { authenticateRequest } from '@lib/middleware';
-import { analyzeRulePerformance, generateWeightAdjustments } from '@lib/weight-learner';
+import { generateWeightAdjustments } from '@lib/rule-performance';
+import { analyzeRulePerformance } from '@lib/weight-learner';
 
 export const runtime = 'nodejs';
 
