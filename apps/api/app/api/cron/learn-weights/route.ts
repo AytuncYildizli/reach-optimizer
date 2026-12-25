@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
           some: {},
         },
       },
-      select: { id: true, xUsername: true },
+      select: { id: true, xUsername: true, personalizedWeights: true },
     });
     console.log(`[learn-weights] Found ${users.length} users with tracked tweets`);
 
@@ -46,14 +46,17 @@ export async function GET(request: NextRequest) {
       if (perf.length > 0) {
         const adjustments = generateWeightAdjustments(perf);
 
-        // Saved even when empty: a signal that no longer earns an adjustment
-        // must lose the one stored by an earlier run.
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            personalizedWeights: adjustments,
-          },
-        });
+        // An empty result replaces weights stored by an earlier run, so a signal
+        // that no longer earns an adjustment loses it. Users who never had
+        // weights stay on the global ones.
+        if (Object.keys(adjustments).length > 0 || user.personalizedWeights) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              personalizedWeights: adjustments,
+            },
+          });
+        }
 
         if (Object.keys(adjustments).length > 0) {
           usersUpdated++;

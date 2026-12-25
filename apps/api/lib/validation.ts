@@ -114,15 +114,18 @@ export function parseTrackRequest(body: JsonObject | null): Parsed<TrackRequest>
   };
 }
 
+/** An https X address without its query string and fragment, which can hold a whole draft. */
 function xUrl(value: unknown): URL | null {
-  if (typeof value !== 'string' || value.length > MAX_URL_CHARS) return null;
+  if (typeof value !== 'string') return null;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:') return null;
+  url.search = '';
+  url.hash = '';
+  if (url.protocol !== 'https:' || url.href.length > MAX_URL_CHARS) return null;
   const host = url.hostname;
   const onX = host === 'x.com' || host.endsWith('.x.com');
   const onTwitter = host === 'twitter.com' || host.endsWith('.twitter.com');

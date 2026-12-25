@@ -175,6 +175,16 @@ describe('parseTrackRequest', () => {
     expect(parsed.ok && parsed.value.xTweetId).toBe('1850000000000000001');
   });
 
+  it('drops the query string, so a draft in the address cannot get the post refused', () => {
+    // Extension builds up to 4.2.1 send the full address, draft included.
+    const draft = encodeURIComponent('नमस्ते '.repeat(60));
+    const parsed = parseTrackRequest({
+      ...valid,
+      tweetUrl: `https://x.com/intent/post?text=${draft}#top`,
+    });
+    expect(parsed.ok && parsed.value.tweetUrl).toBe('https://x.com/intent/post');
+  });
+
   it('does not read a status id out of the query string', () => {
     const parsed = parseTrackRequest({
       ...valid,

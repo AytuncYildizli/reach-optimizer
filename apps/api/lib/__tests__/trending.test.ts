@@ -33,6 +33,9 @@ describe('checkTrendingAlignment', () => {
     const trends = [trend('Bitcoin')];
     expect(checkTrendingAlignment('All in on #bitcoin🔥', trends).isAligned).toBe(true);
     expect(checkTrendingAlignment('“Bitcoin” again…', trends).isAligned).toBe(true);
+    // These emoji end in an invisible combining mark.
+    expect(checkTrendingAlignment('⚡️Bitcoin is back', trends).isAligned).toBe(true);
+    expect(checkTrendingAlignment('1️⃣Bitcoin', trends).isAligned).toBe(true);
   });
 
   it('matches a whole-word use that comes after a use inside another word', () => {

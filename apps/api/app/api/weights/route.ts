@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
 
     const weights = user?.personalizedWeights as Record<string, number> | null;
 
-    if (weights && Object.keys(weights).length > 0) {
+    // An empty set counts: the cron cleared it, and /api/analyze then applies
+    // no weights, so the global ones here would make the two scores disagree.
+    if (weights) {
       return NextResponse.json({
         type: 'personalized',
         userId,

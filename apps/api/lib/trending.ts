@@ -46,8 +46,11 @@ export async function getCachedTrends(woeid = 1): Promise<TrendingCache> {
   }
 }
 
-/** Letters, marks, digits and underscore continue a word or a hashtag. Anything else ends it. */
-const WORD_CHAR = /[\p{L}\p{M}\p{N}_]/u;
+/**
+ * Letters, their marks, digits and underscore continue a word or a hashtag.
+ * Anything else ends it, including the marks that only style an emoji.
+ */
+const WORD_CHAR = /(?!\uFE0F)[\p{L}\p{Mn}\p{Mc}\p{N}_]/u;
 
 /**
  * True when any occurrence of the keyword stands as its own word, with or
