@@ -89,4 +89,143 @@ describe('getCachedTrends', () => {
 
     expect(upstreamCalls).toEqual(['9003', '9004']);
   });
+
+  it('keeps the lists of the 20 regions asked for last', async () => {
+    for (let woeid = 9201; woeid <= 9221; woeid++) await getCachedTrends(woeid);
+    upstreamCalls.length = 0;
+
+    await getCachedTrends(9202);
+    await getCachedTrends(9201);
+
+    expect(upstreamCalls).toEqual(['9201']);
+  });
+
+  describe('when the upstream is down', () => {
+    const MINUTE = 60_000;
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    /** Makes the upstream fail from now on, and counts the calls it gets. */
+    function failingUpstream(): { calls: number } {
+      const upstream = { calls: 0 };
+      vi.stubGlobal('fetch', async () => {
+        upstream.calls++;
+        throw new TypeError('fetch failed');
+      });
+      return upstream;
+    }
+
+    it('asks a failing upstream once, not once per request', async () => {
+      const upstream = failingUpstream();
+
+      const first = await getCachedTrends(9101);
+      const second = await getCachedTrends(9101);
+
+      expect(upstream.calls).toBe(1);
+      expect(first).toMatchObject({ trends: [], woeid: 9101, stale: true });
+      expect(second).toMatchObject({ trends: [], woeid: 9101, stale: true });
+    });
+
+    it('gives up on an upstream that never answers', async () => {
+      // The real limit is seconds long. A short one keeps the test quick.
+      const timeout = AbortSignal.timeout.bind(AbortSignal);
+      const limit = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(20));
+      // Like a server that accepts the connection and then goes silent:
+      // nothing settles the request except the caller's own time limit.
+      vi.stubGlobal('fetch', (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+      );
+
+      const result = await getCachedTrends(9102);
+
+      expect(result).toMatchObject({ trends: [], stale: true });
+      // /api/analyze waits on this lookup, so the real limit has to stay short.
+      expect(limit.mock.calls[0]?.[0]).toBeLessThanOrEqual(5_000);
+    }, 2_000);
+
+    it('serves the last list while the upstream is down and asks again a minute later', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const fresh = await getCachedTrends(9103);
+      expect(fresh.stale).toBe(false);
+
+      vi.setSystemTime(Date.now() + 16 * MINUTE);
+      const upstream = failingUpstream();
+      const duringOutage = await getCachedTrends(9103);
+      await getCachedTrends(9103);
+
+      expect(upstream.calls).toBe(1);
+      expect(duringOutage.stale).toBe(true);
+      expect(duringOutage.trends.map((t) => t.name)).toEqual(['#Region9103']);
+      // The list is from before the outage, and its timestamp says so.
+      expect(duringOutage.fetchedAt).toEqual(fresh.fetchedAt);
+
+      vi.setSystemTime(Date.now() + MINUTE + 1);
+      await getCachedTrends(9103);
+      expect(upstream.calls).toBe(2);
+    });
+
+    it('asks the upstream once for requests that arrive together', async () => {
+      const upstream = failingUpstream();
+
+      const answers = await Promise.all(Array.from({ length: 50 }, () => getCachedTrends(9106)));
+
+      expect(upstream.calls).toBe(1);
+      expect(answers.every((answer) => answer.stale)).toBe(true);
+    });
+
+    it('keeps the last list when the upstream answers without one', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      await getCachedTrends(9105);
+
+      vi.setSystemTime(Date.now() + 16 * MINUTE);
+      vi.stubGlobal('fetch', async () => Response.json({ status: 'error', msg: 'service has shut down' }));
+      const answer = await getCachedTrends(9105);
+
+      expect(answer.stale).toBe(true);
+      expect(answer.trends.map((t) => t.name)).toEqual(['#Region9105']);
+      expect(answer.expiresAt.getTime() - Date.now()).toBe(MINUTE);
+    });
+
+    it('keeps a region\'s list when the lookups for other regions fail', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      await getCachedTrends(9107);
+
+      vi.setSystemTime(Date.now() + 16 * MINUTE);
+      failingUpstream();
+      for (let woeid = 9300; woeid < 9325; woeid++) await getCachedTrends(woeid);
+      const answer = await getCachedTrends(9107);
+
+      expect(answer.stale).toBe(true);
+      expect(answer.trends.map((t) => t.name)).toEqual(['#Region9107']);
+    });
+
+    it('goes back to the full cache window once the upstream answers again', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      failingUpstream();
+      await getCachedTrends(9104);
+
+      vi.setSystemTime(Date.now() + MINUTE + 1);
+      const calls: string[] = [];
+      vi.stubGlobal('fetch', async () => {
+        calls.push('trends');
+        return new Response(JSON.stringify({ trends: [{ name: '#Back' }] }));
+      });
+      const recovered = await getCachedTrends(9104);
+      vi.setSystemTime(Date.now() + 10 * MINUTE);
+      await getCachedTrends(9104);
+
+      expect(recovered).toMatchObject({ stale: false });
+      expect(recovered.trends.map((t) => t.name)).toEqual(['#Back']);
+      expect(calls).toEqual(['trends']);
+    });
+  });
 });
