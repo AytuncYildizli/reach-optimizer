@@ -12,7 +12,8 @@ const MAX_CANDIDATES = 20;
  * The first JSON value in a model reply that `accept` takes, or null when
  * there is none. Prose can hold other bracketed spans that parse as JSON
  * ("Based on [1]: {...}"), so a caller that knows the shape it asked for
- * passes a test for it. Values nested inside a rejected value are not tried.
+ * passes a test for it. Values nested inside a rejected or broken value are
+ * not tried: they are some other field, not the answer.
  */
 export function extractJson(
   raw: string | null | undefined,
@@ -30,10 +31,10 @@ export function extractJson(
     if (text[i] !== '{' && text[i] !== '[') continue;
     candidates++;
     const slice = balancedSlice(text, i);
-    if (slice === null) continue;
+    // Never closed: the rest of the reply is inside a value that was cut off.
+    if (slice === null) return null;
     const parsed = tryParse(slice);
-    if (!parsed.ok) continue;
-    if (accept(parsed.value)) return parsed.value;
+    if (parsed.ok && accept(parsed.value)) return parsed.value;
     i += slice.length - 1;
   }
   return null;

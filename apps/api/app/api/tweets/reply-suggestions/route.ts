@@ -70,11 +70,10 @@ Return JSON: {"suggestions": ["reply1", "reply2", "reply3"]}`,
     }
 
     const data = await response.json();
+    const suggestions = parseSuggestions(data.content?.[0]?.text, { maxLength: 280, maxItems: 5 });
+    if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
 
-    return NextResponse.json({
-      success: true,
-      suggestions: parseSuggestions(data.content?.[0]?.text, { maxLength: 280, maxItems: 5 }),
-    });
+    return NextResponse.json({ success: true, suggestions });
   } catch (error) {
     return NextResponse.json(
       {

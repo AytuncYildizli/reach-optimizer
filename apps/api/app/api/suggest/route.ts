@@ -60,7 +60,9 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   }
 
   const data = await response.json();
-  return parseSuggestions(data.content?.[0]?.text);
+  const suggestions = parseSuggestions(data.content?.[0]?.text);
+  if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
+  return suggestions;
 }
 
 /**
@@ -126,7 +128,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
   }
 
   const data = await response.json();
-  return parseSuggestions(data.content?.[0]?.text);
+  const suggestions = parseSuggestions(data.content?.[0]?.text);
+  if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
+  return suggestions;
 }
 
 export async function OPTIONS() {

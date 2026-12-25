@@ -248,11 +248,11 @@ export function adHominem(text: string): boolean {
 }
 
 export function selfPromoRatio(text: string): number {
+  const pitches = (text.match(/\b(my (?:app|tool|product|book|course|newsletter|startup|company)|check out my|buy now|order now)\b/gi) ?? []).length;
   const links = (text.match(/https?:\/\/\S+/g) ?? []).length;
-  const ownProductMarkers = (text.match(/\b(my (?:app|tool|product|book|course|newsletter|startup|company)|check out my|signup|sign up|buy now|order now)\b/gi) ?? []).length;
-  const promoItems = links + ownProductMarkers;
-  // One link or one "sign up" is an ordinary post. Without this floor every
-  // post of 16 words or fewer that carried a single link counted as promo.
-  if (promoItems < 2) return 0;
-  return promoItems / Math.max(1, wordCount(text) / 10);
+  const signUps = (text.match(/\b(signup|sign up)\b/gi) ?? []).length;
+  // One link or one "sign up" with no pitch is an ordinary post. Without this
+  // check every post of 16 words or fewer that carried a link counted as promo.
+  if (pitches === 0 && links + signUps < 2) return 0;
+  return (pitches + links + signUps) / Math.max(1, wordCount(text) / 10);
 }

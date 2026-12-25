@@ -527,6 +527,17 @@ describe('not_interested self-promotion density', () => {
     expect(r.score).toBeLessThan(0);
   });
 
+  it('still penalizes a sales pitch that carries no link', () => {
+    for (const text of [
+      'Check out my app',
+      'Check out my newsletter!',
+      'Buy now! 50% off today only',
+      'Order now before it is gone',
+    ]) {
+      expect(predictNotInterested(ctx({ text })).firedRules).toContain('excessive_self_promotion');
+    }
+  });
+
   it('still penalizes several links in a short post', () => {
     const r = predictNotInterested(
       ctx({ text: 'Read https://a.example/x and https://b.example/y' }),

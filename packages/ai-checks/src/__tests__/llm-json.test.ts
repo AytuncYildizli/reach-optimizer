@@ -72,6 +72,13 @@ describe('parseSuggestions', () => {
     expect(parseSuggestions(reply)).toEqual(['ok', 'padded']);
   });
 
+  it('does not return another list out of a reply that is broken or cut off', () => {
+    const unescapedQuotes =
+      '{"suggestions": ["He said "no" to it", "v2"], "avoided": ["delve", "leverage"]}';
+    expect(parseSuggestions(unescapedQuotes)).toEqual([]);
+    expect(parseSuggestions('{"avoided": ["delve", "leverage"], "suggestions": ["v1"')).toEqual([]);
+  });
+
   it('returns nothing when there is no list of suggestions', () => {
     expect(parseSuggestions('{"suggestions": "just one string"}')).toEqual([]);
     expect(parseSuggestions('{"rewrites": ["wrong key"]}')).toEqual([]);
