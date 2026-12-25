@@ -31,6 +31,9 @@ export const env = {
   get OPS_DATABASE_URL() {
     return process.env.OPS_DATABASE_URL ?? '';
   },
+  get BLIPBIRD_METRICS_KEY() {
+    return process.env.BLIPBIRD_METRICS_KEY?.trim() ?? '';
+  },
   get CRON_SECRET() {
     return process.env.CRON_SECRET ?? '';
   },
