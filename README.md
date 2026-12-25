@@ -339,12 +339,12 @@ reach-optimizer/
 
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
-| `/api/tweets/track` | POST | Optional | Save posted tweet + predicted reach |
+| `/api/tweets/track` | POST | JWT | Save posted tweet + predicted reach |
 | `/api/tweets/metrics` | GET | JWT | Real engagement metrics for tracked tweets |
 | `/api/account-health` | GET | JWT | 5-factor account health + reach multiplier |
 | `/api/timing` | GET/POST | No | Optimal posting time windows by timezone |
-| `/api/trending` | GET | No | Currently trending topics on X |
-| `/api/weights` | GET | Optional | Personalized weight adjustments |
+| `/api/trending` | GET | JWT | Currently trending topics on X |
+| `/api/weights` | GET | JWT | Personalized weight adjustments |
 | `/api/calibration/report` | GET | JWT | Score vs outcome correlation report |
 
 ### Auth
@@ -357,11 +357,15 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# Package tests (104 passing: 91 rules-engine + 13 ai-checks)
+# All tests (228 passing: 112 rules-engine, 39 ai-checks, 68 api, 9 extension)
 pnpm test
 
-# Rules engine only (91 tests)
+# Rules engine only (112 tests)
 pnpm --filter @reach/rules-engine test
+
+# API request parsing and scoring helpers, extension helpers
+pnpm --filter @reach/api test
+pnpm --filter @reach/extension test
 
 # Time-ordered backtest against one or more posts files
 pnpm --filter @reach/rules-engine backtest -- posts.json --timezone Europe/Istanbul
