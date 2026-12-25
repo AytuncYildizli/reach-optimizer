@@ -23,5 +23,13 @@ jobs:
       - run: pnpm --filter @reach/rules-engine test
       - run: pnpm --filter @reach/ai-checks typecheck
       - run: pnpm --filter @reach/ai-checks test
+      # The API typecheck needs the generated Prisma client.
+      - run: pnpm --filter @reach/api exec prisma generate
+      - run: pnpm --filter @reach/api typecheck
       - run: pnpm --filter @reach/api test
+      - run: pnpm --filter @reach/extension typecheck
       - run: pnpm --filter @reach/extension test
+      # Vercel does not build a pull request whose author is outside the Vercel
+      # team, so these two steps are the only build check such a PR gets.
+      - run: pnpm --filter @reach/api build
+      - run: pnpm --filter @reach/extension build
