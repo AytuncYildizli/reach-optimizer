@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { getCachedTrends } from '@lib/trending';
 import type { TrendingResponse, ErrorResponse } from '@reach/shared-types';
 
@@ -14,11 +15,21 @@ export async function GET(request: NextRequest) {
   if (isNaN(woeid) || woeid <= 0) {
     return NextResponse.json({ success: false, error: 'Invalid woeid', code: 'VALIDATION_ERROR' } satisfies ErrorResponse, { status: 400 });
   }
+
+  // Signed-in users only: the caller picks the region, and every region that
+  // is not cached costs a paid upstream call.
+  const auth = await authenticateRequest(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const rateLimited = applyRateLimit(request, auth.userId);
+  if (rateLimited) return rateLimited;
+
   try {
     const cached = await getCachedTrends(woeid);
     const cacheAgeMs = Date.now() - cached.fetchedAt.getTime();
     const cacheExpiresIn = Math.max(0, Math.round((15 * 60 * 1000 - cacheAgeMs) / 1000));
-    return NextResponse.json({ success: true, data: { trends: cached.trends, fetchedAt: cached.fetchedAt.toISOString(), woeid: cached.woeid, cacheExpiresIn } } as TrendingResponse, { headers: { 'Cache-Control': `public, max-age=${cacheExpiresIn}` } });
+    // An authenticated response must not sit in a shared cache.
+    return NextResponse.json({ success: true, data: { trends: cached.trends, fetchedAt: cached.fetchedAt.toISOString(), woeid: cached.woeid, cacheExpiresIn } } as TrendingResponse, { headers: { 'Cache-Control': `private, max-age=${cacheExpiresIn}` } });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to fetch trends', code: 'INTERNAL_ERROR' } satisfies ErrorResponse, { status: 500 });
   }

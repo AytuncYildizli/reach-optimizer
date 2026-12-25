@@ -11,6 +11,7 @@ export type { SlopPattern } from './slop-patterns';
 export { AIAnalyzer } from './analyzer';
 export type { ServerAnalysisResult } from './analyzer';
 export { createClaudeClient, analyzeWithClaude, parseClaudeJSON } from './claude-client';
+export { extractJson, parseSuggestions } from './llm-json';
 export type { HookQualityResult } from './prompts/hook-quality';
 
 // Language detection
