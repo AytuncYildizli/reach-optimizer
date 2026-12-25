@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { extractJson, isJsonObject } from './llm-json';
 
 export function createClaudeClient(apiKey: string): Anthropic {
   return new Anthropic({ apiKey });
@@ -46,15 +47,16 @@ export async function analyzeWithClaude(
   }
 }
 
-// Helper to parse JSON from Claude response (handles markdown code blocks)
+/**
+ * The JSON object in a Claude reply, tolerating code fences and surrounding
+ * prose. Its fields are not checked: callers validate the ones they read.
+ */
 export function parseClaudeJSON<T>(response: string | null): T | null {
   if (!response) return null;
-  try {
-    // Strip markdown code blocks if present
-    const cleaned = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(cleaned) as T;
-  } catch {
+  const parsed = extractJson(response, isJsonObject);
+  if (parsed === null) {
     console.error('[ReachOS] Failed to parse Claude JSON response');
     return null;
   }
+  return parsed as T;
 }
