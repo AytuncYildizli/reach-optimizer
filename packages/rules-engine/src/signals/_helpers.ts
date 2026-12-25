@@ -250,7 +250,9 @@ export function adHominem(text: string): boolean {
 export function selfPromoRatio(text: string): number {
   const links = (text.match(/https?:\/\/\S+/g) ?? []).length;
   const ownProductMarkers = (text.match(/\b(my (?:app|tool|product|book|course|newsletter|startup|company)|check out my|signup|sign up|buy now|order now)\b/gi) ?? []).length;
-  const words = wordCount(text);
-  if (words === 0) return 0;
-  return (links + ownProductMarkers) / Math.max(1, words / 10);
+  const promoItems = links + ownProductMarkers;
+  // One link or one "sign up" is an ordinary post. Without this floor every
+  // post of 16 words or fewer that carried a single link counted as promo.
+  if (promoItems < 2) return 0;
+  return promoItems / Math.max(1, wordCount(text) / 10);
 }

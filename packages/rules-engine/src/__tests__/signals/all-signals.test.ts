@@ -504,3 +504,38 @@ describe('signal contract', () => {
     }
   });
 });
+
+describe('not_interested self-promotion density', () => {
+  it('does not penalize a short post for carrying one link', () => {
+    const c = ctx({ text: 'We rewrote our billing system last month https://example.com/b' });
+    const r = predictNotInterested(c);
+    expect(r.firedRules).not.toContain('excessive_self_promotion');
+    expect(r.score).toBe(0);
+    // The same link is what the click signal rewards.
+    expect(predictClick(c).score).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not treat a single "sign up" as promotion', () => {
+    const r = predictNotInterested(ctx({ text: 'I forgot to sign up for the gym again' }));
+    expect(r.firedRules).not.toContain('excessive_self_promotion');
+    expect(r.score).toBe(0);
+  });
+
+  it('still penalizes a link plus a product pitch in a short post', () => {
+    const r = predictNotInterested(ctx({ text: 'Check out my app https://example.com/app' }));
+    expect(r.firedRules).toContain('excessive_self_promotion');
+    expect(r.score).toBeLessThan(0);
+  });
+
+  it('still penalizes several links in a short post', () => {
+    const r = predictNotInterested(
+      ctx({ text: 'Read https://a.example/x and https://b.example/y' }),
+    );
+    expect(r.firedRules).toContain('excessive_self_promotion');
+  });
+
+  it('still penalizes repeated calls to buy', () => {
+    const r = predictNotInterested(ctx({ text: 'Buy now buy now buy now.' }));
+    expect(r.firedRules).toContain('excessive_self_promotion');
+  });
+});
