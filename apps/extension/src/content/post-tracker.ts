@@ -71,15 +71,17 @@ function comparable(text: string): string {
 }
 
 /**
- * The text of what a card shows below a post in place of a link at its end: a
- * preview of the page, or the post that the link leads to. Undefined without one.
+ * Whether a card shows where a link at the end of a post leads: a preview that
+ * names the site, or a quoted post that names its author. A short link shows
+ * another site, so its post is not linked.
  */
-function shownInstead(card: HTMLElement, host: string): string | undefined {
+function showsTarget(card: HTMLElement, host: string, path: string): boolean {
   const isPost = /^(?:x|twitter)\.com$/i.test(host);
-  const parts = [...card.querySelectorAll(isPost ? 'article, div[role="link"]' : 'a[href^="https://t.co/"]')]
+  const name = comparable(isPost ? (path.split('/')[1] ?? '') : host);
+  return [...card.querySelectorAll(isPost ? 'article, div[role="link"]' : 'a[href^="https://t.co/"]')].some(
     // The links in the text itself are inside the element that names its language.
-    .filter((part) => !part.closest('div[lang]'));
-  return parts.length > 0 ? parts.map((part) => part.textContent).join(' ') : undefined;
+    (part) => !part.closest('div[lang]') && comparable(part.textContent ?? '').includes(name),
+  );
 }
 
 /** The addresses in a text, without "https://", "www." and a slash at the end. */
@@ -115,12 +117,7 @@ export function isSameText(draft: string, shownText: string, card: HTMLElement):
   const plain = draft.replace(SCHEME, ' ');
   const link = [...plain.matchAll(LINK)].at(-1);
   if (!link || comparable(plain.slice(link.index + link[0].length))) return false;
-  const host = comparable(link[1]!);
-  if (shown + host !== whole) return false;
-  const instead = shownInstead(card, link[1]!);
-  // Behind a short link is another site, so with text left any preview will do.
-  // Without text it has to name the site of the link.
-  return instead !== undefined && (shown !== '' || comparable(instead).includes(host));
+  return shown + comparable(link[1]!) === whole && showsTarget(card, link[1]!, link[2]!);
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */

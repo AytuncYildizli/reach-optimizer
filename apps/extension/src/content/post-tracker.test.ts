@@ -151,7 +151,6 @@ describe('isSameText', () => {
     ['a link without https and www', 'Read https://www.example.com/a/long/path?x=1 today', 'Read example.com/a/long/pa… today'],
     ['a link typed with www only', 'Read www.example.com today', 'Read example.com today'],
     ['a hidden link, the page has a preview', 'Read https://example.com/report', 'Read', { preview: 'A report. From example.com' }],
-    ['a hidden short link, the preview names the page behind it', 'Read https://sho.rt/abc', 'Read', { preview: 'A report. From example.com' }],
     ['a hidden link with letters outside ASCII', 'Besuch https://münchen.de/rathaus', 'Besuch', { preview: 'Rathaus. From münchen.de' }],
     ['a hidden bare domain', 'Read example.com', 'Read', { preview: 'Example. From example.com' }],
     ['a hidden link to a post, X shows that post', 'So true https://x.com/ada/status/1', 'So true', { quote: 'Ada @ada Ship it' }],
@@ -185,6 +184,8 @@ describe('isSameText', () => {
     ['another word after a dot', 'Node.js is dead', 'Node.js is great'],
     ['a picture without text', 'https://example.com/report', ''],
     ['a preview of another site', 'https://example.com/report', '', { preview: 'News. From example.org' }],
+    ['a preview of another site below the same words', 'Read this https://example.com/private', 'Read this', { preview: 'News. From example.org' }],
+    ['a quote of another author', 'So true https://x.com/ada/status/1', 'So true', { quote: 'Bob @bob Ship it' }],
   ])('does not match %s', (_name, draft, shown, extras) => {
     expect(tracker.isSameText(draft, shown, card(extras))).toBe(false);
   });
