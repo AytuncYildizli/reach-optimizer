@@ -8,6 +8,7 @@ import { getPostsToday, primePostsToday } from "./posts-today";
 import { setupReplyCoach } from "./reply-coach";
 import { setupXRayMode, lockPostedScore } from "./xray-mode";
 import { ScoreOverlay } from "./ScoreOverlay";
+import { watchLocale } from "./i18n";
 import { OVERLAY_STYLES } from "./styles";
 
 console.log("[ReachOS] Content script loaded");
@@ -272,6 +273,9 @@ function ScorePanel() {
   const [isQuoteTweet, setIsQuoteTweet] = useState(false);
   const [quotedMediaType, setQuotedMediaType] = useState<'image' | 'video' | 'gif' | 'poll' | undefined>(undefined);
   const [hasExternalLink, setHasExternalLink] = useState(false);
+  const [, redraw] = useState(0);
+
+  useEffect(() => watchLocale(() => redraw((n) => n + 1)), []);
 
   useEffect(() => {
     setGlobalAnalysis = setAnalysis;
