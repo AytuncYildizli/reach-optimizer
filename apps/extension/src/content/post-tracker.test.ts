@@ -17,16 +17,16 @@ interface Extras {
   cut?: boolean;
 }
 
-function card({ preview, quote, cut = false }: Extras = {}): HTMLElement {
-  const shows = (selector: string) => (selector.includes('data-href') ? selector.includes(`/status/${quote}"`) : cut);
-  return {
-    querySelector: (selector: string) => (shows(selector) ? {} : null),
-    querySelectorAll: () => (preview === undefined ? [] : [{ textContent: preview, closest: () => null }]),
-  } as unknown as HTMLElement;
+function card({ preview, quote }: Extras = {}): HTMLElement {
+  const article = {
+    querySelector: (selector: string) => (selector.includes(`/status/${quote}"`) ? {} : null),
+    querySelectorAll: () => (preview === undefined ? [] : [{ textContent: preview, closest: (selector: string) => (selector === 'article' ? article : null) }]),
+  };
+  return article as unknown as HTMLElement;
 }
 
-function show(who: string, id: string, text: string, extras?: Extras): void {
-  tracker.postSeen(`/${who}/status/${id}`, text, card(extras));
+function show(who: string, id: string, text: string, extras: Extras = {}): void {
+  tracker.postSeen(`/${who}/status/${id}`, text, extras.cut ?? false, card(extras));
 }
 
 function draftLeft(text: string, times: Partial<Draft> = {}): void {
@@ -127,6 +127,14 @@ describe('postSeen', () => {
     expect(linked.map(({ draft }) => draft.text)).toEqual(['First part.']);
   });
 
+  it('links the first post of a thread with 25 posts', () => {
+    draftLeft('First part.');
+    for (let i = 2; i <= 25; i++) draftLeft(`Part number ${i}.`, { kind: 'thread' });
+    show('Me_Test', idAt(NOW), 'First part.');
+
+    expect(linked.map(({ draft }) => draft.text)).toEqual(['First part.']);
+  });
+
   it('links the shortest post, and one from a computer whose clock is fast', () => {
     draftLeft('gm ☀️☀️');
     show('Me_Test', idAt(NOW - 90_000), 'gm');
@@ -166,7 +174,7 @@ describe('isSameText', () => {
     ['a long post that X cuts', LONG, LONG.slice(0, 275), { cut: true }],
     ['a long post that X cuts inside a link', `${LONG}https://example.com/a/long/path`, `${LONG}example.com/a/lo`, { cut: true }],
   ])('matches %s', (_name, draft, shown, extras) => {
-    expect(tracker.isSameText(draft, shown, card(extras))).toBe(true);
+    expect(tracker.isSameText(draft, shown, extras?.cut ?? false, card(extras))).toBe(true);
   });
 
   it.each<[string, string, string, Extras?]>([
@@ -187,12 +195,12 @@ describe('isSameText', () => {
     ['a preview of another site below the same words', 'Read this https://example.com/private', 'Read this', { preview: 'News. From example.org' }],
     ['a quote of another post', 'So true https://x.com/ada/status/1', 'So true', { quote: '11' }],
   ])('does not match %s', (_name, draft, shown, extras) => {
-    expect(tracker.isSameText(draft, shown, card(extras))).toBe(false);
+    expect(tracker.isSameText(draft, shown, extras?.cut ?? false, card(extras))).toBe(false);
   });
 
   it('stays fast on the longest post without a space', () => {
     const started = performance.now();
-    for (const text of ['a'.repeat(25_000), 'a.'.repeat(12_500)]) tracker.isSameText(text, 'b', card());
+    for (const text of ['a'.repeat(25_000), 'a.'.repeat(12_500)]) tracker.isSameText(text, 'b', false, card());
     expect(performance.now() - started).toBeLessThan(200);
   });
 });
