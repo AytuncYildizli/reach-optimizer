@@ -5,7 +5,7 @@ import type {
 } from '@reach/shared-types';
 import type { HistoryPost, ModelRow } from './dataset';
 import { prepareDataset } from './dataset';
-import { orderedFeatureNames } from './features';
+import { SCORING_CONTRACT, orderedFeatureNames } from './features';
 import {
   applyStandardize,
   columnStats,
@@ -533,6 +533,7 @@ export function runBacktest(posts: HistoryPost[], options: BacktestOptions = {})
 
   const snapshot: ReachModelSnapshot = {
     version: 1,
+    scoringContract: SCORING_CONTRACT,
     status,
     reason,
     trainedAt: (options.trainedAt ?? new Date()).toISOString(),

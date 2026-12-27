@@ -1,6 +1,6 @@
 import type { ReachForecast, ReachModelSnapshot, WhatIfScenario } from '@reach/shared-types';
 import type { FittedTargetModel } from '@reach/shared-types';
-import { buildFeatureRecord, guessLang, scorePost } from './features';
+import { SCORING_CONTRACT, buildFeatureRecord, guessLang, scorePost } from './features';
 
 export interface DraftInput {
   text: string;
@@ -124,6 +124,9 @@ export function forecastDraft(input: DraftInput): ReachForecast {
         'Uncalibrated. A reach number is shown only after your own posts beat your usual reach on held-out history.',
       model?.modeledPosts ?? 0,
     );
+  }
+  if (model.scoringContract !== SCORING_CONTRACT) {
+    return uncalibrated('This forecast was fitted on older scoring rules. It comes back after the next daily fit.', model.modeledPosts);
   }
   if (input.text.trim().length < 3) {
     return uncalibrated('Not enough text to score.', model.modeledPosts);
