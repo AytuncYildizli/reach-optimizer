@@ -169,17 +169,19 @@ export function postSeen(href: string | null | undefined, text: string, isCut: b
   if (openDrafts().some((draft) => isSameText(draft, text, isCut, card))) return;
 
   const created = postedAt(id);
+  const matches = waiting.filter(
+    ({ draft, leftAt }) =>
+      firstSeen.get(id)! >= draft.startedAt &&
+      created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
+      created.getTime() <= leftAt + MAX_DELAY_MS &&
+      isSameText(draft.text, text, isCut, card),
+  );
+  // Drafts with different texts fit only a post that X cut. They are versions of
+  // one draft, and the last one was posted. Of drafts with the same text, it is
+  // the one that left the composer closest to the time of the post.
   const distance = (leftAt: number) => Math.abs(created.getTime() - leftAt);
-  // Of several drafts with the same text, the one that left the composer
-  // closest to the time of the post.
-  const [match] = waiting
-    .filter(
-      ({ draft, leftAt }) =>
-        firstSeen.get(id)! >= draft.startedAt &&
-        created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
-        created.getTime() <= leftAt + MAX_DELAY_MS &&
-        isSameText(draft.text, text, isCut, card),
-    )
+  const [match] = matches
+    .filter(({ draft }) => draft.text === matches.at(-1)!.draft.text)
     .sort((a, b) => distance(a.leftAt) - distance(b.leftAt));
   if (!match) return;
   waiting = waiting.filter((other) => other !== match);

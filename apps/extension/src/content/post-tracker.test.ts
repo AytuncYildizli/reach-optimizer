@@ -138,6 +138,15 @@ describe('postSeen', () => {
     expect(linked.map(({ draft }) => draft.text)).toEqual([last]);
   });
 
+  it('takes the last version of a cut post, also when the clock of the computer is fast', () => {
+    draftLeft(LONG + 'The client was ACME.', { score: 40 });
+    vi.setSystemTime(NOW + 20_000);
+    draftLeft(LONG + 'Ask me anything.', { score: 70 });
+    show('Me_Test', idAt(NOW - 100_000), LONG.slice(0, 275), { cut: true });
+
+    expect(linked.map(({ draft }) => draft.score)).toEqual([70]);
+  });
+
   it('links the first post of a thread that took an hour to write', () => {
     draftLeft('First part.');
     vi.setSystemTime(NOW + 3_600_000);
