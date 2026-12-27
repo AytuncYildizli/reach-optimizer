@@ -35,7 +35,7 @@ Return ONLY JSON: {"slopScore": 0, "changes": [{"quote": "", "do": ""}]}`;
  * Up to `person` a post reads like a person wrote it, up to `signs` it has some
  * signs of AI, above that it reads like AI. The prompt names the same numbers.
  * The panel, the tip and the server's own check all use these limits, so one
- * score never gets two answers.
+ * score never gets two verdicts.
  */
 export const AI_CHECK_LIMITS = { person: 30, signs: 60 } as const;
 
