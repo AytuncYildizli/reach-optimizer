@@ -118,6 +118,15 @@ describe('postSeen', () => {
     expect(linked).toHaveLength(0);
   });
 
+  it('links the first post of a thread that took an hour to write', () => {
+    draftLeft('First part.');
+    vi.setSystemTime(NOW + 3_600_000);
+    draftLeft('Second part.', { kind: 'thread' });
+    show('Me_Test', idAt(NOW + 3_600_000), 'First part.');
+
+    expect(linked.map(({ draft }) => draft.text)).toEqual(['First part.']);
+  });
+
   it('links the shortest post, and one from a computer whose clock is fast', () => {
     draftLeft('gm ☀️☀️');
     show('Me_Test', idAt(NOW - 90_000), 'gm');
@@ -152,6 +161,7 @@ describe('isSameText', () => {
     ['a link with letters outside ASCII', 'Besuch https://münchen.de/rathaus heute', 'Besuch münchen.de/rathaus heute'],
     ['a link with an underscore', 'Try https://my_app.example.com/x now', 'Try my_app.example.com/x now'],
     ['a dot that is no link', 'We moved from Node.js to Go.', 'We moved from Node.js to Go.'],
+    ['a site typed in capitals', 'Read Example.COM/Report today', 'Read example.com/Report today'],
     ['a link with a slash at the end', 'Read https://example.com/ today', 'Read example.com today'],
     ['a long post that X cuts', LONG, LONG.slice(0, 275), { cut: true }],
     ['a long post that X cuts inside a link', `${LONG}https://example.com/a/long/path`, `${LONG}example.com/a/lo`, { cut: true }],
@@ -168,6 +178,7 @@ describe('isSameText', () => {
     ['another site', 'Read https://example.com/a today', 'Read example.org/a today'],
     ['another page of the same site', 'Read https://example.com/private?token=1 today', 'Read example.com/public today'],
     ['the home page of the same site', 'Read https://example.com/private today', 'Read example.com today'],
+    ['a page whose address differs in case only', 'Read https://example.com/Report today', 'Read example.com/report today'],
     ['another page behind a cut link', 'Read https://example.com/private/report today', 'Read example.com/public/rep… today'],
     ['a shorter post that is not cut', LONG, LONG.slice(0, 275)],
     ['another word after a dot', 'Node.js is dead', 'Node.js is great'],
