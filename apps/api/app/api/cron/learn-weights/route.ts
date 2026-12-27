@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@lib/db';
-import { analyzeRulePerformance, generateWeightAdjustments } from '@lib/weight-learner';
+import { generateWeightAdjustments } from '@lib/rule-performance';
+import { analyzeRulePerformance } from '@lib/weight-learner';
 import { verifyCronAuth } from '@lib/cron-auth';
 
 export const runtime = 'nodejs';
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
           some: {},
         },
       },
-      select: { id: true, xUsername: true },
+      select: { id: true, xUsername: true, personalizedWeights: true },
     });
     console.log(`[learn-weights] Found ${users.length} users with tracked tweets`);
 
@@ -45,14 +46,19 @@ export async function GET(request: NextRequest) {
       if (perf.length > 0) {
         const adjustments = generateWeightAdjustments(perf);
 
-        if (Object.keys(adjustments).length > 0) {
-          // Save personalized weights to User record
+        // An empty result replaces weights stored by an earlier run, so a signal
+        // that no longer earns an adjustment loses it. Users who never had
+        // weights stay on the global ones.
+        if (Object.keys(adjustments).length > 0 || user.personalizedWeights) {
           await prisma.user.update({
             where: { id: user.id },
             data: {
               personalizedWeights: adjustments,
             },
           });
+        }
+
+        if (Object.keys(adjustments).length > 0) {
           usersUpdated++;
           console.log(
             `[learn-weights] User ${user.xUsername}: ${perf.length} rules analyzed, ${Object.keys(adjustments).length} weight adjustments saved`,

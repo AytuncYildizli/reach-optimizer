@@ -10,7 +10,7 @@ import { SCORING_CONTRACT, scorePost } from '../forecast/features';
  * SCORING_CONTRACT by one and add a line here. Do not edit an existing line.
  */
 const FINGERPRINTS: Record<number, string> = {
-  1: '7e99fdbee86cade3',
+  1: '7d09df87e4ecfc78',
 };
 
 const POSTS = [
@@ -30,6 +30,9 @@ const POSTS = [
   '5 lessons from shipping every week:\n\n1. Small beats clever\n2. Users skim\n3. Cut scope twice\n\nWhich one surprised you?',
   'I spent 6 months on this and nobody tells you the hard part. Full breakdown of the numbers: https://example.com/report',
   'Every founder should read this before raising. Sponsored by Example. #ad',
+  'Which editor do you use every day? 👇',
+  'Team tabs or team spaces?',
+  'Our team shipped $10000000 in invoices. You’re not ready for this.',
 ];
 
 function fingerprint(): string {

@@ -6,9 +6,9 @@ import { env } from '@lib/env';
 import { ScoreEngine } from '@reach/rules-engine';
 import { AIAnalyzer } from '@reach/ai-checks';
 import { getCachedTrends, checkTrendingAlignment } from '@lib/trending';
+import { parseAnalyzeRequest, readJsonObject } from '@lib/validation';
 import type {
   AnalysisResult,
-  AnalyzeRequest,
   AnalyzeResponse,
   ErrorResponse,
   ScoreTier,
@@ -37,13 +37,14 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
-  const body: AnalyzeRequest = await request.json();
-  if (!body.content || typeof body.content !== 'string') {
+  const parsed = parseAnalyzeRequest(await readJsonObject(request));
+  if (!parsed.ok) {
     return NextResponse.json(
-      { success: false, error: 'Content is required', code: 'VALIDATION_ERROR' } satisfies ErrorResponse,
+      { success: false, error: parsed.error, code: 'VALIDATION_ERROR' } satisfies ErrorResponse,
       { status: 400 },
     );
   }
+  const input = parsed.value;
 
   let userId: string | null = null;
   const authHeader = request.headers.get('Authorization');
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
   if (userId && env.ANTHROPIC_API_KEY) {
     try {
       const analyzer = new AIAnalyzer(env.ANTHROPIC_API_KEY);
-      const serverResult = await analyzer.fullAnalysis(body.content);
+      const serverResult = await analyzer.fullAnalysis(input.text);
       aiSlopScore = serverResult.slopScore;
 
       for (const sr of serverResult.serverRuleResults) {
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
   if (userId) {
     try {
       const trendingData = await getCachedTrends();
-      const alignment = checkTrendingAlignment(body.content, trendingData.trends);
+      const alignment = checkTrendingAlignment(input.text, trendingData.trends);
       trendingAlignment = alignment;
       if (alignment.isAligned) {
         trendingDelta = alignment.bonusPoints;
@@ -133,20 +134,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const serverResult = scoringEngine.evaluate({
-    text: body.content,
-    platform: body.platform ?? 'x',
-    isThread: body.isThread ?? false,
-    hasMedia: body.hasMedia ?? false,
-    mediaType: body.mediaType,
-    isQuoteTweet: body.isQuoteTweet,
-    quotedText: body.quotedText,
-    quotedMediaType: body.quotedMediaType,
-    // Forwarded by the extension so the server applies the same
-    // post_frequency penalty the client just displayed. Older clients
-    // that don't send it leave the signal non-applicable.
-    postsToday: typeof body.postsToday === 'number' ? body.postsToday : undefined,
-  });
+  // The extension forwards postsToday so the server applies the same
+  // post_frequency penalty the client just displayed.
+  const serverResult = scoringEngine.evaluate(input);
 
   const finalResult: AnalysisResult = {
     ...serverResult,
@@ -166,8 +156,8 @@ export async function POST(request: NextRequest) {
         prisma.analysis.create({
           data: {
             userId,
-            contentText: body.content,
-            platform: body.platform ?? 'x',
+            contentText: input.text,
+            platform: input.platform,
             // Persist the v4 single score in the legacy reachScore column so
             // downstream analytics keep working without a schema migration.
             reachScore: finalResult.score,
