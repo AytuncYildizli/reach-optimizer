@@ -309,7 +309,7 @@ function StatusTab({ user, onSignOut }: { user: UserInfo; onSignOut: () => void 
       <div style={{ background: '#e6f9f0', borderRadius: 10, padding: 12, marginBottom: 12, border: '1px solid #00ba7c' }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#00754d', marginBottom: 4 }}>Active</div>
         <div style={{ fontSize: 11, color: '#00754d', lineHeight: 1.5 }}>
-          22 signal predictors scoring locally. AI features connected via your server.
+          25 signal predictors scoring locally. AI features connected via your server.
         </div>
       </div>
 

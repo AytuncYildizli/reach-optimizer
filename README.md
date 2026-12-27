@@ -339,11 +339,11 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 163 tests
+│   │   └── src/__tests__/      # 165 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
-│   │   └── src/__tests__/      # 163 tests
+│   │   └── src/__tests__/      # 165 tests
 │   └── shared-types/           # TypeScript types for all packages
 ├── tools/
 │   └── local-ai/               # Helper that runs Claude Code or Codex on the user's computer
@@ -388,13 +388,13 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (396 passing: 163 rules-engine, 51 ai-checks, 106 api, 76 extension)
+# All tests (407 passing: 165 rules-engine, 51 ai-checks, 106 api, 85 extension)
 pnpm test
 
 # Local AI helper (7 tests, no install needed)
 node --test tools/local-ai/host.test.mjs
 
-# Rules engine only (163 tests)
+# Rules engine only (165 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers
