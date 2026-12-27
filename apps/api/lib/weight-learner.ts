@@ -1,18 +1,11 @@
 import { SIGNAL_NAMES, type SignalName } from '@reach/shared-types';
-import { MAX_LEARNED_ADJUSTMENT } from '@reach/rules-engine';
 import { prisma } from './db';
+import { calculateOutcomeScore } from './outcome-scorer';
+import { summarizeRule, type RulePerformance } from './rule-performance';
 
 /** Adjustment keys match the ruleIds the v4 engine puts on suggestions. */
 const signalRuleId = (name: SignalName) => `signal:${name}`;
 const ALL_RULE_IDS = SIGNAL_NAMES.map(signalRuleId);
-
-export interface RulePerformance {
-  ruleId: string;
-  timesTriggered: number;
-  avgOutcomeWhenTriggered: number;
-  avgOutcomeWhenNotTriggered: number;
-  lift: number; // how much better tweets are when this rule fires
-}
 
 /**
  * Analyzes which rules correlate with high-performing tweets.
@@ -49,8 +42,7 @@ export async function analyzeRulePerformance(userId?: string): Promise<RulePerfo
   const ruleStats: Record<string, { triggered: number[]; notTriggered: number[] }> = {};
 
   for (const tweet of tweetsWithMetrics) {
-    const m = tweet.metrics[0]!;
-    const outcomeScore = calculateOutcomeFromMetrics(m);
+    const outcomeScore = calculateOutcomeScore(tweet.metrics[0]!);
 
     // Find matching analysis by content similarity
     const analysis = analyses.find(
@@ -87,66 +79,7 @@ export async function analyzeRulePerformance(userId?: string): Promise<RulePerfo
     }
   }
 
-  // Calculate performance for each rule
-  const results: RulePerformance[] = [];
-  for (const [ruleId, stats] of Object.entries(ruleStats)) {
-    const avgTriggered =
-      stats.triggered.length > 0
-        ? stats.triggered.reduce((a, b) => a + b, 0) / stats.triggered.length
-        : 0;
-    const avgNotTriggered =
-      stats.notTriggered.length > 0
-        ? stats.notTriggered.reduce((a, b) => a + b, 0) / stats.notTriggered.length
-        : 0;
-
-    results.push({
-      ruleId,
-      timesTriggered: stats.triggered.length,
-      avgOutcomeWhenTriggered: Math.round(avgTriggered),
-      avgOutcomeWhenNotTriggered: Math.round(avgNotTriggered),
-      lift: Math.round(avgTriggered - avgNotTriggered),
-    });
-  }
-
-  return results.sort((a, b) => Math.abs(b.lift) - Math.abs(a.lift));
-}
-
-function calculateOutcomeFromMetrics(m: {
-  likes: number;
-  retweets: number;
-  replies: number;
-  quotes: number;
-  bookmarks: number;
-  views: number;
-}): number {
-  const weighted =
-    m.replies * 8 + m.quotes * 6 + m.bookmarks * 5 + m.retweets * 3 + m.likes * 1;
-  const views = Math.max(m.views, 1);
-  const rate = weighted / views;
-  return Math.min(100, Math.max(0, Math.round(20 * Math.log10(rate * 1000 + 1) * 10)));
-}
-
-/**
- * Generates personalized weight adjustments based on rule performance data.
- * Returns suggested weight overrides for a user.
- */
-export function generateWeightAdjustments(
-  performance: RulePerformance[],
-): Record<string, number> {
-  const adjustments: Record<string, number> = {};
-
-  for (const rule of performance) {
-    if (rule.timesTriggered < 3) continue; // Need minimum data
-
-    // Strong positive lift (>10) raises the signal's points, strong negative
-    // lift lowers them. The engine applies these (ScoreEngine.setAdjustments).
-    if (Math.abs(rule.lift) > 10) {
-      adjustments[rule.ruleId] = Math.max(
-        -MAX_LEARNED_ADJUSTMENT,
-        Math.min(MAX_LEARNED_ADJUSTMENT, Math.round(rule.lift / 5)),
-      );
-    }
-  }
-
-  return adjustments;
+  return Object.entries(ruleStats)
+    .map(([ruleId, stats]) => summarizeRule(ruleId, stats.triggered, stats.notTriggered))
+    .sort((a, b) => Math.abs(b.lift) - Math.abs(a.lift));
 }

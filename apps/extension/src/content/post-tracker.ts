@@ -5,6 +5,7 @@
  */
 
 import { incrementPostsToday } from './posts-today';
+import { trackingUrl } from './tweet-url';
 
 export function setupPostTracker(
   getCurrentText: () => string,
@@ -38,7 +39,7 @@ export function setupPostTracker(
               reachScore: score,
               predictedReach: predictedReach > 0 ? predictedReach : undefined,
               optimized: true,
-              tweetUrl: window.location.href,
+              tweetUrl: trackingUrl(window.location.href),
             });
             // Lock score for X-Ray consistency
             if (onPosted) onPosted(text, score);

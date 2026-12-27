@@ -7,8 +7,9 @@ export const AD_DISCLOSURE_PENALTY = -10;
 // referral framing. These are not banned; they just need disclosure.
 const PROMO_LANGUAGE =
   /\b(discount code|promo code|use code|coupon|affiliate (?:link|of)|my link|link in bio|partnered with|in partnership with|brought to you by|check ?out (?:my|this) (?:product|app|tool|store)|grab (?:yours|it) (?:here|now)|sign ?up (?:and|to) (?:get|earn))\b/i;
+// `ref_src` and `ref_url` are what X adds to its own links; they are not referrals.
 const REFERRAL_LINK =
-  /\b(?:ref(?:err?al)?[=:_/]|aff(?:iliate)?[=:_/]|utm_source=|\?ref=|\/ref\/)/i;
+  /\b(?:ref(?:err?al)?(?!_src=|_url=)[=:_/]|aff(?:iliate)?[=:_/]|utm_source=|\?ref=|\/ref\/)/i;
 
 // Acceptable disclosure markers — case-insensitive, but the marker must be in
 // *label position*, not bare narrative. We accept:

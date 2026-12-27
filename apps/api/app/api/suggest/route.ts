@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
-import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
+import { draftText, readJsonObject } from '@lib/validation';
+import { detectLanguage, getLanguageInstruction, parseSuggestions } from '@reach/ai-checks';
+import type { ErrorResponse } from '@reach/shared-types';
 
 // Force Node.js runtime (Anthropic SDK needs net/tls)
 export const runtime = 'nodejs';
 export const maxDuration = 30;
-import { CLAUDE_REQUEST, claudeText, type SuggestRequest, type SuggestResponse, type ErrorResponse } from '@reach/shared-types';
 
 /**
  * Generate a self-reply for the user to post immediately after their tweet.
@@ -57,10 +59,9 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   }
 
   const data = await response.json();
-  const raw = claudeText(data) || '{}';
-  const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  const result = JSON.parse(cleaned);
-  return result.suggestions || [];
+  const suggestions = parseSuggestions(claudeText(data));
+  if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
+  return suggestions;
 }
 
 /**
@@ -124,10 +125,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
   }
 
   const data = await response.json();
-  const raw = claudeText(data) || '{}';
-  const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  const result = JSON.parse(cleaned);
-  return result.suggestions || [];
+  const suggestions = parseSuggestions(claudeText(data));
+  if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
+  return suggestions;
 }
 
 export async function OPTIONS() {
@@ -135,9 +135,9 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
-  // Parse body first
-  const body: SuggestRequest = await request.json();
-  if (!body.content || typeof body.content !== 'string') {
+  const body = await readJsonObject(request);
+  const content = draftText(body?.content);
+  if (!body || content === null) {
     return NextResponse.json(
       { success: false, error: 'Content is required', code: 'VALIDATION_ERROR' } satisfies ErrorResponse,
       { status: 400 }
@@ -162,12 +162,12 @@ export async function POST(request: NextRequest) {
 
   try {
     if (body.type === 'self-reply') {
-      const suggestions = await generateSelfReply(env.ANTHROPIC_API_KEY, body.content);
+      const suggestions = await generateSelfReply(env.ANTHROPIC_API_KEY, content);
       return NextResponse.json({ success: true, suggestions });
     }
 
     // Hook suggestions — inline to bypass turbo cache issues with ai-checks package
-    const suggestions = await generateHookSuggestions(env.ANTHROPIC_API_KEY, body.content);
+    const suggestions = await generateHookSuggestions(env.ANTHROPIC_API_KEY, content);
     return NextResponse.json({ success: true, suggestions, debug: { count: suggestions.length } });
   } catch (error) {
     return NextResponse.json(

@@ -71,4 +71,13 @@ describe('detectSlopHeuristic', () => {
     // groundbreaking, stands as a testament, Furthermore, many experts agree, robust
     expect(result.matches.length).toBe(9);
   });
+  it('scores typographic apostrophes like straight ones', () => {
+    const straight =
+      "I'm excited to announce our launch. It's worth noting that in today's fast world nothing stays the same.";
+    const curly = straight.replace(/'/g, '’');
+
+    const expected = detectSlopHeuristic(straight);
+    expect(expected.matches.length).toBeGreaterThan(0);
+    expect(detectSlopHeuristic(curly)).toEqual(expected);
+  });
 });
