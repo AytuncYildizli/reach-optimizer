@@ -153,7 +153,7 @@ describe('synthetic reach fixture', () => {
     const older = score(text, { model: { ...signal.model, scoringContract: undefined }, hasMedia: true, mediaType: 'image', now });
     expect(older.status).toBe('withheld');
     expect(older.range).toBeNull();
-    expect(older.reason).toMatch(/older scoring rules/);
+    expect(older.reason).toMatch(/different scoring rules/);
 
     const drift = trainAccountModel(driftPosts(), TRAIN);
     expect(drift.model.status).toBe('uncalibrated');

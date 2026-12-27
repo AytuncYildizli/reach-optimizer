@@ -258,7 +258,7 @@ describe('time-split model', () => {
       const stale = forecastDraft({ text: richText(200), hasMedia: false, model: { ...report.snapshot, scoringContract } });
       expect(stale.status).toBe('uncalibrated');
       expect(stale.predictedReach).toBeNull();
-      expect(stale.reason).toMatch(/older scoring rules/);
+      expect(stale.reason).toMatch(/different scoring rules/);
     }
   });
 

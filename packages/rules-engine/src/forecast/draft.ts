@@ -126,7 +126,7 @@ export function forecastDraft(input: DraftInput): ReachForecast {
     );
   }
   if (model.scoringContract !== SCORING_CONTRACT) {
-    return uncalibrated('This forecast was fitted on older scoring rules. It comes back after the next daily fit.', model.modeledPosts);
+    return uncalibrated('This forecast was fitted on different scoring rules. It comes back after the next daily fit, once the extension and the server are both up to date.', model.modeledPosts);
   }
   if (input.text.trim().length < 3) {
     return uncalibrated('Not enough text to score.', model.modeledPosts);
