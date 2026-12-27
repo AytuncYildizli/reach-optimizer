@@ -261,6 +261,13 @@
   document.body.lastElementChild.querySelector('[lang]').innerHTML = longer.slice(0, 260) + ' <button>Show more</button>';
   await settle();
   check(own.length === 1, 'match a long post without its Show more button');
+  own.length = 0;
+  const cutQuote = '<div role="link" data-href="/ada/status/7"><article><div dir="auto" lang="en">A long story <button>Show more</button></div>' + preview + '</article></div>';
+  draftLeftComposer(draft('Release tomorrow. Unpublished details follow'));
+  draftLeftComposer(draft('Release tomorrow. https://example.com/unpublished'));
+  newPost('/example/status/' + idAt(now + 33000), 'Release tomorrow.', cutQuote);
+  await settle();
+  check(own.length === 0, 'the button and the preview of a quoted post say nothing about the post itself');
   const dialog = document.createElement('div');
   dialog.setAttribute('role', 'dialog');
   dialog.innerHTML = '<div data-composer="v2"><textarea></textarea></div>';
