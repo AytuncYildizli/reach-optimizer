@@ -208,7 +208,7 @@ const signals: Record<Locale, Record<SignalName, string>> = {
 };
 
 /** Tip texts keyed by the English text from the rules engine. A missing one stays English. */
-const tips: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
+export const tips: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   tr: {
     'Looks like a promo. Add #ad or "(sponsored)" — undisclosed ads tank reach on X.':
       // The engine only knows the English labels, so the tip has to name those.
