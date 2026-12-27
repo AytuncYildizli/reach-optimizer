@@ -167,6 +167,17 @@ async function handleApiRequest(
     const result = await chrome.storage.local.get("authToken");
     const token = result.authToken as string | undefined;
 
+    // The privacy policy says nothing a signed-out user types reaches the
+    // server. Every route that takes a body needs a sign-in, so answer as the
+    // server would, without sending the body.
+    if (body !== undefined && !token) {
+      return {
+        ok: false,
+        status: 401,
+        data: { success: false, error: "Not signed in", code: "UNAUTHORIZED" },
+      };
+    }
+
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
@@ -190,3 +201,6 @@ async function handleApiRequest(
     };
   }
 }
+
+// Marks this file as a module, so its test can import it.
+export {};

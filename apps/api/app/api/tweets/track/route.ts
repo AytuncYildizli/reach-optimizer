@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { prisma } from '@lib/db';
+import { parseTrackRequest, readJsonObject } from '@lib/validation';
 
 export const runtime = 'nodejs';
 
@@ -9,32 +10,10 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
-  // 1. Parse and validate body
-  let body: { tweetUrl?: string; content?: string; reachScore?: number; predictedReach?: number; optimized?: boolean };
-  try {
-    body = await request.json();
-  } catch {
+  const parsed = parseTrackRequest(await readJsonObject(request));
+  if (!parsed.ok) {
     return NextResponse.json(
-      { success: false, error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-
-  if (!body.tweetUrl || typeof body.tweetUrl !== 'string') {
-    return NextResponse.json(
-      { success: false, error: 'tweetUrl is required', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-  if (!body.content || typeof body.content !== 'string') {
-    return NextResponse.json(
-      { success: false, error: 'content is required', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-  if (body.reachScore == null || typeof body.reachScore !== 'number') {
-    return NextResponse.json(
-      { success: false, error: 'reachScore is required and must be a number', code: 'VALIDATION_ERROR' },
+      { success: false, error: parsed.error, code: 'VALIDATION_ERROR' },
       { status: 400 },
     );
   }
@@ -48,20 +27,19 @@ export async function POST(request: NextRequest) {
   const rateLimited = applyRateLimit(request, userId);
   if (rateLimited) return rateLimited;
 
-  // 4. The link must be a post by this user. Metrics of another account's post
-  //    would train the user's forecast on someone else's reach.
-  const [, handle, xTweetId] = body.tweetUrl.match(/^https:\/\/(?:x|twitter)\.com\/(\w+)\/status\/(\d+)/) ?? [];
-  if (!handle || !xTweetId) {
+  // The link must be a post by this user. Metrics of another account's post
+  // would train the user's forecast on someone else's reach.
+  const { tweetUrl, xTweetId } = parsed.value;
+  if (!xTweetId) {
     return NextResponse.json(
       { success: false, error: 'tweetUrl must link to a post', code: 'VALIDATION_ERROR' },
       { status: 400 },
     );
   }
 
-  // 5. Save to DB
   try {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { xUsername: true } });
-    if (user?.xUsername.toLowerCase() !== handle.toLowerCase()) {
+    if (user?.xUsername.toLowerCase() !== new URL(tweetUrl).pathname.split('/')[1]?.toLowerCase()) {
       return NextResponse.json(
         { success: false, error: 'tweetUrl must link to your own post', code: 'VALIDATION_ERROR' },
         { status: 400 },
@@ -71,12 +49,7 @@ export async function POST(request: NextRequest) {
     const tracked = await prisma.trackedTweet.create({
       data: {
         userId,
-        tweetUrl: body.tweetUrl,
-        xTweetId,
-        content: body.content,
-        reachScore: body.reachScore,
-        predictedReach: body.predictedReach ?? null,
-        optimized: body.optimized ?? true,
+        ...parsed.value,
         // A post ID holds its creation time. The request can come later.
         postedAt: new Date(Number(BigInt(xTweetId) >> BigInt(22)) + 1288834974657),
       },

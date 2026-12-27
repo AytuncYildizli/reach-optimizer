@@ -260,7 +260,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           <div className="reachos-autoopt-round">Generating &amp; scoring variations...</div>
         </div>
       ) : (
-        <button className="reachos-rewrite-btn" onClick={handleOptimize} disabled={!text || text.length < 10}
+        <button className="reachos-rewrite-btn" onClick={handleOptimize} disabled={!text || text.trim().length < 10}
           style={{ background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)' }}>
           {'\u2728'} {t('autoOptimize')}
         </button>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatNumber, metricLabels, type TrackedTweet } from './tracked-tweets';
 
 const DEFAULT_API_BASE = 'https://reach-optimizer.vercel.app';
 
@@ -6,16 +7,6 @@ interface UserInfo {
   xUsername: string;
   xDisplayName: string;
   xProfileImage: string;
-}
-
-interface TrackedTweet {
-  id: string;
-  content: string;
-  reachScore: number;
-  tweetUrl?: string;
-  /** The latest measurement, or nothing yet. */
-  metrics?: { views: number; likes: number; replies: number }[];
-  createdAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -118,7 +109,7 @@ function MyTweets() {
         const truncated = tweet.content.length > 50
           ? tweet.content.slice(0, 50) + '...'
           : tweet.content;
-        const metrics = tweet.metrics?.[0];
+        const labels = metricLabels(tweet);
 
         return (
           <div
@@ -132,11 +123,13 @@ function MyTweets() {
               <span style={scoreBadgeStyle(tweet.reachScore)}>{tweet.reachScore}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12, color: '#333', lineHeight: 1.4 }}>{truncated}</div>
-                {metrics ? (
+                {labels.length > 0 ? (
                   <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.views)} views</span>
-                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.likes)} likes</span>
-                    <span style={{ fontSize: 10, color: '#666' }}>{formatNumber(metrics.replies)} replies</span>
+                    {labels.map((label) => (
+                      <span key={label} style={{ fontSize: 10, color: '#666' }}>
+                        {label}
+                      </span>
+                    ))}
                   </div>
                 ) : (
                   <div style={{ fontSize: 10, color: '#999', marginTop: 4, fontStyle: 'italic' }}>
@@ -173,12 +166,6 @@ function MyTweets() {
       </a>
     </div>
   );
-}
-
-function formatNumber(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
-  return String(n);
 }
 
 // ---------------------------------------------------------------------------

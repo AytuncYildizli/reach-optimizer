@@ -63,6 +63,9 @@ importers:
       prisma:
         specifier: ^6.0.0
         version: 6.19.2(typescript@5.9.3)
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.4(@types/node@22.19.15)
 
   apps/extension:
     dependencies:
@@ -97,6 +100,9 @@ importers:
       vite:
         specifier: ^5.0.0
         version: 5.4.21(@types/node@22.19.15)
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.4(@types/node@22.19.15)
 
   packages/ai-checks:
     dependencies:
