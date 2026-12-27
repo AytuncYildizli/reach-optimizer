@@ -194,6 +194,7 @@
   check(own.length === 1, 'link a draft once');
   newPost('/example/status/' + idAt(now + 4000), 'Full numbers here: example.com/a/very/long/re…');
   newPost('/example/status/' + idAt(now + 5000), long.slice(0, 270));
+  document.body.lastElementChild.querySelector('[lang]').insertAdjacentHTML('beforeend', ' <button>Show more</button>');
   await settle();
   check(own.length === 3, 'match shortened links and cut long posts');
   own.length = 0;
