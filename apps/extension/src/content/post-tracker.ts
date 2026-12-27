@@ -25,7 +25,8 @@ export interface OwnPost {
   postedAt: Date;
 }
 
-const MAX_WAITING = 20;
+// A thread leaves a draft for each of its posts, so there is room for a long one.
+const MAX_WAITING = 50;
 // Deleting a draft letter by letter leaves one letter, which is no post.
 const MIN_LETTERS = 2;
 // The post time comes from X's clock and the draft time from this computer's.
@@ -79,8 +80,11 @@ function showsTarget(card: HTMLElement, host: string, path: string): boolean {
   const postId = /^(?:x|twitter)\.com$/i.test(host) && path.match(/\/status\/(\d+)/)?.[1];
   if (postId) return card.querySelector(`[data-href$="/status/${postId}"]`) !== null;
   return [...card.querySelectorAll('a[href^="https://t.co/"]')].some(
-    // The links in the text itself are inside the element that names its language.
-    (part) => !part.closest('div[lang]') && comparable(part.textContent ?? '').includes(comparable(host)),
+    (part) =>
+      // Not a preview inside a quoted post, and not a link in the text, whose element names its language.
+      part.closest('article') === card &&
+      !part.closest('div[lang]') &&
+      comparable(part.textContent ?? '').includes(comparable(host)),
   );
 }
 
@@ -100,16 +104,15 @@ function sameAddresses(draft: string, shownText: string, isCut: boolean): boolea
 }
 
 /**
- * Whether the post that `card` shows with `shownText` is this draft.
+ * Whether the post that `card` shows with `shownText` is this draft. `isCut`
+ * says that X cut the text and added a "Show more" button.
  *
  * When in doubt it is not: the author may have thrown the draft away, and the
  * text of a linked draft goes to the server.
  */
-export function isSameText(draft: string, shownText: string, card: HTMLElement): boolean {
+export function isSameText(draft: string, shownText: string, isCut: boolean, card: HTMLElement): boolean {
   const whole = comparable(draft);
   const shown = comparable(shownText);
-  // X cuts a long post in the timeline and adds a button.
-  const isCut = card.querySelector('div[lang] button, [data-testid="tweet-text-show-more-link"]') !== null;
   if (!sameAddresses(draft, shownText, isCut)) return false;
   if (shown === whole || (isCut && shown !== '' && whole.startsWith(shown))) return true;
 
@@ -134,8 +137,8 @@ function postedAt(id: string): Date {
   return new Date(Number(BigInt(id) >> 22n) + POST_ID_EPOCH_MS);
 }
 
-/** Call for every post on the page. `href` is the post's own link, `card` its element. */
-export function postSeen(href: string | null | undefined, text: string, card: HTMLElement): void {
+/** Call for every post on the page. `href` is the post's own link, `card` its article. */
+export function postSeen(href: string | null | undefined, text: string, isCut: boolean, card: HTMLElement): void {
   if (!href) return;
   const [, handle, id] = href.match(/^(?:https:\/\/(?:x|twitter)\.com)?\/(\w+)\/status\/(\d+)/) ?? [];
   if (!handle || !id) return;
@@ -154,7 +157,7 @@ export function postSeen(href: string | null | undefined, text: string, card: HT
         firstSeen.get(id)! >= draft.startedAt &&
         created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
         created.getTime() <= leftAt + MAX_DELAY_MS &&
-        isSameText(draft.text, text, card),
+        isSameText(draft.text, text, isCut, card),
     )
     .sort((a, b) => distance(a.leftAt) - distance(b.leftAt));
   if (!match) return;
