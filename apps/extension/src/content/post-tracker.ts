@@ -51,7 +51,7 @@ const SCHEME = /https?:\/\//gi;
 // X links an address with https, with www, or with neither. Its path ends at a
 // space, or at text in a script that puts no space after an address.
 const LINK =
-  /(?:www\.)?((?:[a-z0-9_-]{1,63}\.){1,10}[a-z]{2,63})((?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?)/giu;
+  /(?:www\.)?((?:[\p{sc=Latin}0-9_-]{1,63}\.){1,10}[a-z]{2,63})((?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?)/giu;
 // Emoji that are also letters, digits or marks: "1️⃣", "ℹ️" and the marks after "❤️".
 const EMOJI_PARTS = /[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Variation_Selector}/gu;
 
@@ -118,7 +118,8 @@ export function isSameText(draft: string, shownText: string, card: HTMLElement):
   const host = comparable(link[1]!);
   if (shown + host !== whole) return false;
   const instead = shownInstead(card, link[1]!);
-  // Without any text left, the preview also has to name the site.
+  // Behind a short link is another site, so with text left any preview will do.
+  // Without text it has to name the site of the link.
   return instead !== undefined && (shown !== '' || comparable(instead).includes(host));
 }
 

@@ -152,6 +152,7 @@ describe('isSameText', () => {
     ['a link typed with www only', 'Read www.example.com today', 'Read example.com today'],
     ['a hidden link, the page has a preview', 'Read https://example.com/report', 'Read', { preview: 'A report. From example.com' }],
     ['a hidden short link, the preview names the page behind it', 'Read https://sho.rt/abc', 'Read', { preview: 'A report. From example.com' }],
+    ['a hidden link with letters outside ASCII', 'Besuch https://münchen.de/rathaus', 'Besuch', { preview: 'Rathaus. From münchen.de' }],
     ['a hidden bare domain', 'Read example.com', 'Read', { preview: 'Example. From example.com' }],
     ['a hidden link to a post, X shows that post', 'So true https://x.com/ada/status/1', 'So true', { quote: 'Ada @ada Ship it' }],
     ['a post that is only a link', 'https://example.com/report', '', { preview: 'A report. From example.com' }],
