@@ -287,6 +287,16 @@
   newPost('/example/status/' + idAt(now + 33000), 'Release tomorrow.', cutQuote);
   await settle();
   check(own.length === 0, 'the button and the preview of a quoted post say nothing about the post itself');
+  const oldBox = document.createElement('div');
+  oldBox.dataset.testid = 'tweetTextarea_0';
+  oldBox.textContent = longer + 'Ask me anything.';
+  document.body.append(oldBox);
+  draftLeftComposer(draft(longer + 'The client was ACME.'));
+  newPost('/example/status/' + idAt(now + 34000), '');
+  document.body.lastElementChild.querySelector('[lang]').innerHTML = longer.slice(0, 260) + ' <button>Show more</button>';
+  await settle();
+  check(own.length === 0, 'an older version of a draft is not linked while the text box still holds the new one');
+  oldBox.remove();
   const dialog = document.createElement('div');
   dialog.setAttribute('role', 'dialog');
   dialog.innerHTML = '<div data-composer="v2"><textarea></textarea></div>';
