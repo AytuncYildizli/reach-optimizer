@@ -9,8 +9,10 @@ const idAt = (ms: number) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 
 let tracker: typeof import('./post-tracker');
 let linked: OwnPost[];
-/** The text boxes of the composer. */
-let boxes: Array<{ value: string }>;
+/** What the text boxes on the page hold. */
+let open: string[];
+
+vi.mock('./composer-detector', () => ({ openDrafts: () => open }));
 
 /** What X shows besides the text: a preview of a page, the post with this ID, or a "Show more" button. */
 interface Extras {
@@ -38,11 +40,8 @@ function draftLeft(text: string, times: Partial<Draft> = {}): void {
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW });
   // The page's main menu links to the profile of the signed-in account.
-  boxes = [];
-  vi.stubGlobal('document', {
-    querySelector: (selector: string) => (selector.includes('"/Me_Test"') ? {} : null),
-    querySelectorAll: () => boxes,
-  });
+  open = [];
+  vi.stubGlobal('document', { querySelector: (selector: string) => (selector.includes('"/Me_Test"') ? {} : null) });
   vi.resetModules();
   tracker = await import('./post-tracker');
   linked = [];
@@ -129,11 +128,11 @@ describe('postSeen', () => {
     const last = LONG + 'Ask me anything.';
     draftLeft(first);
     vi.setSystemTime(NOW + 60_000);
-    boxes = [{ value: last }];
+    open = [last];
     show('Me_Test', idAt(NOW + 60_000), LONG.slice(0, 275), { cut: true });
     expect(linked).toHaveLength(0);
 
-    boxes = [{ value: '' }];
+    open = [];
     draftLeft(last);
     show('Me_Test', idAt(NOW + 60_000), LONG.slice(0, 275), { cut: true });
     expect(linked.map(({ draft }) => draft.text)).toEqual([last]);
