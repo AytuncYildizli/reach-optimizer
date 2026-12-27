@@ -396,7 +396,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
       {selfReply && (
         <div className="reachos-tool-result">
           <p>{t('firstReplyHint')}</p>
-          <CopyCard text={selfReply.text} copiedAtStart={selfReply.copied} />
+          <CopyCard key={selfReply.text} text={selfReply.text} copiedAtStart={selfReply.copied} />
         </div>
       )}
     </>
