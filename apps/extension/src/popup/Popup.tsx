@@ -431,10 +431,11 @@ function SettingsTab() {
         </div>
         <div style={{ fontSize: 10, color: mode === 'byok' ? '#00754d' : '#8a6d00', lineHeight: 1.4 }}>
           {program
-            ? 'Rewrites and first replies use the program on this computer. Drafts are not sent to our servers.'
+            ? 'Rewrites and first replies use the program on this computer.'
             : hasKey
-            ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly. No data sent to our servers.'
+            ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly.'
             : 'Choose how AI features run below: with your Anthropic API key, Claude Code or Codex.'}
+          {mode === 'byok' && ' Your drafts are not sent to our servers. If you are signed in, the posts you publish are, for your reach forecast.'}
         </div>
       </div>
 

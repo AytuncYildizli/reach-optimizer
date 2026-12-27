@@ -14,12 +14,12 @@
 
 ---
 
-ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **uncalibrated** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
+ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **Not yet** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
 
 ```
 You type a tweet.
 ReachOS scores the checklist as you type.
-Until your history beats your usual reach, the forecast says "uncalibrated".
+Until a forecast beats your usual reach, it says "Not yet".
 ```
 
 > **v4.0 (May 2026):** ReachOS realigned to xAI's published Phoenix-era algorithm. Outbound links are no longer penalized; instead, descriptive link anchors with a curiosity gap drive the new `click` signal. See [CHANGELOG.md](CHANGELOG.md) for the full migration notes.
@@ -29,7 +29,7 @@ Until your history beats your usual reach, the forecast says "uncalibrated".
 ### Score Overlay + Reach Forecast
 Real-time 0-100 score as you type in the X.com composer. Signal bars grouped into 4 buckets — Engagement, Curiosity, Dwell, Risk — summing 25 signal predictors. Reach Forecast shows an interval only when a per-account model beats that account's rolling median on newer posts. Otherwise it stays uncalibrated.
 
-The panel is in English or Turkish. It follows X's display language; to pick one yourself, open the extension popup and go to Settings. The scoring rules only read English for now, so the panel says when a draft in another language gets a less accurate score.
+The panel speaks English, Spanish, Indonesian, Japanese, Brazilian Portuguese, Turkish and Simplified Chinese. It follows X's display language; to pick one yourself, open the extension popup and go to Settings. The scoring rules only read English for now, so the panel says when a draft in another language gets a less accurate score.
 
 ![Score Overlay with Reach Forecast](docs/screenshots/overlay-score-forecast.png)
 
@@ -163,7 +163,7 @@ pnpm --filter @reach/rules-engine backtest -- --snapshots snapshots.json
 pnpm --filter @reach/rules-engine backtest -- a.json b.json --study --timezone Europe/Istanbul
 ```
 
-`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on older scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
+`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on different scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit, once the extension and the server are both up to date. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
 
 ### Draftroom score
 
@@ -388,7 +388,7 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (355 passing: 158 rules-engine, 51 ai-checks, 103 api, 43 extension)
+# All tests (377 passing: 158 rules-engine, 51 ai-checks, 106 api, 62 extension)
 pnpm test
 
 # Local AI helper (7 tests, no install needed)

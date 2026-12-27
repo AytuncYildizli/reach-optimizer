@@ -57,9 +57,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const tracked = await prisma.trackedTweet.create({
-      data: { userId, ...parsed.value, postedAt: postTime(xTweetId) },
-    });
+    // Two X tabs can report the same post.
+    const tracked =
+      (await prisma.trackedTweet.findFirst({ where: { userId, xTweetId } })) ??
+      (await prisma.trackedTweet.create({
+        data: { userId, ...parsed.value, postedAt: postTime(xTweetId) },
+      }));
 
     return NextResponse.json({
       success: true,

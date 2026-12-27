@@ -556,7 +556,7 @@ export function score(draftText: string, meta: DraftScoreMeta = {}): DraftScore 
     return withheld(model.reason || 'Uncalibrated. Reach numbers stay hidden until the model beats your rolling median on held-out posts.');
   }
   if (model.scoringContract !== SCORING_CONTRACT) {
-    return withheld('This model was trained on older scoring rules. Run `reach train` again.');
+    return withheld('This model was trained on different scoring rules. Run `reach train` again.');
   }
   const text = draftText ?? '';
   const flags = draftFlags(meta);

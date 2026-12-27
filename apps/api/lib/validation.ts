@@ -80,7 +80,7 @@ export function parseAnalyzeRequest(body: JsonObject | null): Parsed<TweetInput>
 
 export interface TrackRequest {
   tweetUrl: string;
-  /** Status id found in `tweetUrl`, when it has one. */
+  /** The ID of the post that `tweetUrl` links to, when it links to one. */
   xTweetId: string | null;
   content: string;
   reachScore: number;
@@ -105,7 +105,7 @@ export function parseTrackRequest(body: JsonObject | null): Parsed<TrackRequest>
     ok: true,
     value: {
       tweetUrl: url.toString(),
-      xTweetId: url.pathname.match(/\/status\/(\d+)/)?.[1] ?? null,
+      xTweetId: url.pathname.match(/^\/\w+\/status\/(\d+)(?:\/|$)/)?.[1] ?? null,
       content,
       reachScore,
       predictedReach: boundedInt(body.predictedReach, 0, INT4_MAX),

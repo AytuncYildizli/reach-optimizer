@@ -3,6 +3,9 @@ import { CLAUDE_REQUEST, claudeText } from "@reach/shared-types";
 
 const DEFAULT_API_BASE = "https://reach-optimizer.vercel.app";
 
+// Without a limit the panel waits until Chrome stops this worker. The server's own limit is 60 seconds.
+const ANSWER_TIMEOUT_MS = 70_000;
+
 type MessageType =
   | "GET_AUTH_TOKEN" | "SET_AUTH_TOKEN"
   | "API_REQUEST" | "UPDATE_BADGE"
@@ -134,7 +137,7 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
   // here so users can validate before saving). Fall back to stored key.
   const apiKey = message.apiKeyOverride?.trim() || (await getAnthropicKey());
   if (!apiKey) {
-    return { ok: false, error: "No Anthropic API key configured. Add your key in Settings." };
+    return { ok: false, noKey: true, error: "No Anthropic API key configured. Add your key in Settings." };
   }
 
   try {
@@ -154,6 +157,7 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
         system: message.systemPrompt || "",
         messages: [{ role: "user", content: message.userPrompt || "" }],
       }),
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -216,6 +220,7 @@ async function handleApiRequest(
       method,
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
     });
     if (response.status === 401) await forgetSession(token);
 
