@@ -14,7 +14,7 @@ export const OVERLAY_STYLES = `
 /* Container — must not block page interactions */
 #reachos-container {
   position: fixed;
-  bottom: 20px;
+  bottom: 148px; /* clears X's Grok and Chat buttons: 20 + 52 + 12 + 52, plus a 12px gap */
   right: 20px;
   z-index: 999999;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -31,12 +31,16 @@ export const OVERLAY_STYLES = `
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
   overflow-y: auto;
   overflow-x: hidden;
-  max-height: 90vh;
+  max-height: calc(100vh - 168px); /* bottom offset + 20px at the top */
   pointer-events: auto;
 }
 
-/* Header */
+/* Header — stays visible while the panel scrolls, so Close is always reachable */
 .reachos-header {
+  position: sticky;
+  top: 0;
+  z-index: 2; /* above the score circle */
+  background: #16181c;
   display: flex;
   align-items: center;
   justify-content: space-between;
