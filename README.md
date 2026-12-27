@@ -14,12 +14,12 @@
 
 ---
 
-ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **uncalibrated** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
+ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **Not yet** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
 
 ```
 You type a tweet.
 ReachOS scores the checklist as you type.
-Until your history beats your usual reach, the forecast says "uncalibrated".
+Until a forecast beats your usual reach, it says "Not yet".
 ```
 
 > **v4.0 (May 2026):** ReachOS realigned to xAI's published Phoenix-era algorithm. Outbound links are no longer penalized; instead, descriptive link anchors with a curiosity gap drive the new `click` signal. See [CHANGELOG.md](CHANGELOG.md) for the full migration notes.
@@ -369,7 +369,7 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (355 passing: 158 rules-engine, 51 ai-checks, 103 api, 43 extension)
+# All tests (369 passing: 158 rules-engine, 51 ai-checks, 106 api, 54 extension)
 pnpm test
 
 # Rules engine only (158 tests)

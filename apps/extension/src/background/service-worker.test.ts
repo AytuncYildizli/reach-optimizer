@@ -73,6 +73,7 @@ describe('API_REQUEST', () => {
     expect(url).toBe('https://reach.example/api/suggest');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-1' });
     expect(JSON.parse(String(init?.body))).toEqual(draftRequest.body);
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('asks the server nothing at all for a user who is not signed in', async () => {

@@ -419,7 +419,7 @@ function SettingsTab() {
         </div>
         <div style={{ fontSize: 10, color: mode === 'byok' ? '#00754d' : '#8a6d00', lineHeight: 1.4 }}>
           {mode === 'byok'
-            ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly. No data sent to our servers.'
+            ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly. Your drafts are not sent to our servers. If you are signed in, the posts you publish are, for your reach forecast.'
             : 'Add your Anthropic API key below to unlock AI features. Your key stays in your browser.'}
         </div>
       </div>

@@ -18,7 +18,7 @@ console.log("[ReachOS] Content script loaded");
 // ---------------------------------------------------------------------------
 let setGlobalAnalysis: ((a: AnalysisResult | null) => void) | null = null;
 let setGlobalServerPending: ((p: boolean) => void) | null = null;
-let setGlobalServerError: ((e: boolean) => void) | null = null;
+let setGlobalCheckProblem: ((problem: 'serverUnavailable' | 'aiNoAnswer' | null) => void) | null = null;
 let setGlobalCurrentText: ((t: string) => void) | null = null;
 let setGlobalHasMedia: ((m: boolean) => void) | null = null;
 let setGlobalMediaType: ((t: 'image' | 'video' | 'gif' | 'poll' | undefined) => void) | null = null;
@@ -147,26 +147,25 @@ function doBYOKSlopDetection(text: string): void {
         // Stale-response guard: if the composer has moved on, discard.
         if (requestText !== latestText) return;
 
-        if (response?.ok && response.data?.text && latestClientAnalysis) {
-          const check = parseAiCheck(response.data.text);
-          if (check) {
-            // Apply slop penalty: high slop = point deduction
-            const slopDelta = check.score > AI_CHECK_LIMITS.signs ? -Math.round((check.score - AI_CHECK_LIMITS.signs) * 0.15) : 0;
-            const tip = aiCheckTip(check);
-            const merged = mergeServerResult(
-              latestClientAnalysis,
-              { aiSlopScore: check.score, suggestions: tip ? [tip] : [] },
-              slopDelta,
-            );
-            // CRITICAL: Update latestScore so post-tracker captures the merged score
-            latestScore = merged.score;
-            if (setGlobalAnalysis) setGlobalAnalysis(merged);
-            if (setGlobalServerError) setGlobalServerError(false);
-            try {
-              chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
-            } catch { /* non-critical */ }
-          }
-        }
+        const check = !chrome.runtime.lastError && response?.ok ? parseAiCheck(response.data?.text ?? '') : null;
+        // Say so, or the user waits for a check that cannot come, for example with a key that ran out.
+        if (setGlobalCheckProblem) setGlobalCheckProblem(check ? null : 'aiNoAnswer');
+        if (!check || !latestClientAnalysis) return;
+
+        // Apply slop penalty: high slop = point deduction
+        const slopDelta = check.score > AI_CHECK_LIMITS.signs ? -Math.round((check.score - AI_CHECK_LIMITS.signs) * 0.15) : 0;
+        const tip = aiCheckTip(check);
+        const merged = mergeServerResult(
+          latestClientAnalysis,
+          { aiSlopScore: check.score, suggestions: tip ? [tip] : [] },
+          slopDelta,
+        );
+        // CRITICAL: Update latestScore so post-tracker captures the merged score
+        latestScore = merged.score;
+        if (setGlobalAnalysis) setGlobalAnalysis(merged);
+        try {
+          chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
+        } catch { /* non-critical */ }
       },
     );
   } catch {
@@ -223,7 +222,7 @@ function doServerRequest(text: string): void {
         if (requestText !== latestText) return;
 
         if (response?.ok && response.data?.success && latestClientAnalysis) {
-          if (setGlobalServerError) setGlobalServerError(false);
+          if (setGlobalCheckProblem) setGlobalCheckProblem(null);
           const delta = response.data.serverDelta ?? 0;
           const merged = mergeServerResult(latestClientAnalysis, response.data.data, delta);
           // CRITICAL: Update latestScore so post-tracker captures the merged score
@@ -238,7 +237,7 @@ function doServerRequest(text: string): void {
             score: merged.score,
           });
         } else {
-          if (setGlobalServerError) setGlobalServerError(true);
+          if (setGlobalCheckProblem) setGlobalCheckProblem('serverUnavailable');
           console.warn("[ReachOS] Server analysis failed or stale", response);
         }
       },
@@ -256,7 +255,7 @@ function doServerRequest(text: string): void {
 function ScorePanel() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [serverPending, setServerPending] = useState(false);
-  const [serverError, setServerError] = useState(false);
+  const [checkProblem, setCheckProblem] = useState<'serverUnavailable' | 'aiNoAnswer' | null>(null);
   const [currentText, setCurrentText] = useState("");
   const [hasMedia, setHasMedia] = useState(false);
   const [mediaType, setMediaType] = useState<'image' | 'video' | 'gif' | 'poll' | undefined>(undefined);
@@ -270,7 +269,7 @@ function ScorePanel() {
   useEffect(() => {
     setGlobalAnalysis = setAnalysis;
     setGlobalServerPending = setServerPending;
-    setGlobalServerError = setServerError;
+    setGlobalCheckProblem = setCheckProblem;
     setGlobalCurrentText = setCurrentText;
     setGlobalHasMedia = setHasMedia;
     setGlobalMediaType = setMediaType;
@@ -280,7 +279,7 @@ function ScorePanel() {
     return () => {
       setGlobalAnalysis = null;
       setGlobalServerPending = null;
-      setGlobalServerError = null;
+      setGlobalCheckProblem = null;
       setGlobalCurrentText = null;
       setGlobalHasMedia = null;
       setGlobalMediaType = null;
@@ -294,7 +293,7 @@ function ScorePanel() {
     <ScoreOverlay
       analysis={analysis}
       isServerPending={serverPending}
-      serverError={serverError}
+      checkProblem={checkProblem}
       currentText={currentText}
       hasMedia={hasMedia}
       mediaType={mediaType}

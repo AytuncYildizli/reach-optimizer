@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
 import { AI_CHECK_LIMITS } from "@reach/shared-types";
-import { buildTimingData } from "@reach/rules-engine";
+import { buildTimingData, SCORING_CONTRACT } from "@reach/rules-engine";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
 import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
@@ -13,14 +13,27 @@ const SAME_LANGUAGE = 'Write in the language the original tweet is written in, w
 
 /** Whether `text` is still the draft on screen. An answer about an older draft must not show up under the new one. */
 function useIsOnScreen(text: string): () => boolean {
-  const latest = useRef(text);
+  const latest = useRef<string | null>(text);
   latest.current = text;
+  // Without a panel there is no draft, so a late answer must not reach the clipboard either.
+  useEffect(() => () => { latest.current = null; }, []);
   return () => latest.current === text;
 }
 
 /** Only without a key of the user's own may a draft go to the server. */
-function hasNoKey(response: { error?: string } | undefined): boolean {
-  return !!response?.error?.includes('No Anthropic API key');
+function hasNoKey(response: { noKey?: boolean } | undefined): boolean {
+  return response?.noKey === true;
+}
+
+/** What to say when the server gave nothing. It answers 401 to everyone who is not signed in. */
+function serverProblem(response: { status?: number } | undefined): string {
+  return t(response?.status === 401 ? 'needKey' : 'serverNoAnswer');
+}
+
+/** The first suggestion in an AI answer. Undefined when there is no text in it. */
+function firstSuggestion(suggestions: unknown): string | undefined {
+  const [first] = Array.isArray(suggestions) ? suggestions : [];
+  return typeof first === 'string' && first.trim() ? first : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,7 +168,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
                     setResults(serverResults);
                   }
                 } else {
-                  setProblem(t('needKey'));
+                  setProblem(serverProblem(serverResponse));
                 }
               }
             );
@@ -176,8 +189,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
         const cleaned = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         const parsed = JSON.parse(cleaned);
         const suggestions: string[] = (parsed.suggestions || []).filter(
-          (s: string) => s && s.length > 10 && s.length <= 280
+          (s: unknown) => typeof s === 'string' && s.length > 10 && s.length <= 280
         );
+        if (suggestions.length === 0) throw new Error('No usable rewrite');
 
         // Score each variation CLIENT-SIDE with correct hasMedia context
         const scored = suggestions.map(s => ({
@@ -250,6 +264,7 @@ function CopyCard({ text, title, note, copiedAtStart = false }: { text: string; 
 function ReplyCoachBanner() {
   const [replyData, setReplyData] = useState<{ count: number; tweets: number } | null>(null);
   const [replySuggestions, setReplySuggestions] = useState<string[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -262,16 +277,22 @@ function ReplyCoachBanner() {
 
   const handleGetReplies = () => {
     setLoading(true);
-    chrome.runtime.sendMessage(
-      { type: 'API_REQUEST', endpoint: '/api/tweets/reply-suggestions', method: 'POST',
-        body: { context: 'Reply to engaged followers to boost algorithm distribution' } },
-      (response) => {
-        setLoading(false);
-        if (response?.ok && response.data?.success) {
+    setProblem(null);
+    const fail = (response?: { status?: number }) => { setLoading(false); setProblem(serverProblem(response)); };
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'API_REQUEST', endpoint: '/api/tweets/reply-suggestions', method: 'POST',
+          body: { context: 'Reply to engaged followers to boost algorithm distribution' } },
+        (response) => {
+          if (chrome.runtime.lastError || !response?.ok || !response.data?.success) { fail(response); return; }
+          setLoading(false);
           setReplySuggestions(response.data.suggestions);
         }
-      }
-    );
+      );
+    } catch {
+      // The extension was reloaded.
+      fail();
+    }
   };
 
   if (!replyData || replyData.count === 0) return null;
@@ -286,6 +307,7 @@ function ReplyCoachBanner() {
       ) : (
         replySuggestions.map((s) => <CopyCard key={s} text={s} />)
       )}
+      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
     </div>
   );
 }
@@ -294,7 +316,7 @@ function ReplyCoachBanner() {
 // SelfReplyGenerator — generates a self-reply to kickstart conversations
 // ---------------------------------------------------------------------------
 function SelfReplyGenerator({ text }: { text: string }) {
-  const [selfReply, setSelfReply] = useState<string | null>(null);
+  const [selfReply, setSelfReply] = useState<{ text: string; copied: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const isOnScreen = useIsOnScreen(text);
@@ -302,11 +324,13 @@ function SelfReplyGenerator({ text }: { text: string }) {
   const handleGenerate = () => {
     setLoading(true);
     setProblem(null);
-    const finish = (reply: unknown, otherwise: string) => {
+    const finish = async (reply: string | undefined, otherwise: string) => {
+      // Chrome refuses this when the user has gone to another tab or window.
+      const copied = !!reply && (await navigator.clipboard.writeText(reply).then(() => true, () => false));
+      if (!isOnScreen()) return;
       setLoading(false);
-      if (typeof reply !== 'string' || !reply) { setProblem(otherwise); return; }
-      setSelfReply(reply);
-      navigator.clipboard.writeText(reply).catch(() => {});
+      if (reply) setSelfReply({ text: reply, copied });
+      else setProblem(otherwise);
     };
 
     // Try BYOK first (direct Anthropic)
@@ -331,12 +355,12 @@ Return JSON: {"suggestions": ["self-reply"]}`,
           if (!isOnScreen()) return;
           // With a key of their own, the user was told that nothing goes to the server.
           if (!hasNoKey(response)) {
-            let reply: unknown;
+            let reply: string | undefined;
             try {
               const cleaned = (lost ? '' : response?.data?.text ?? '').replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-              reply = JSON.parse(cleaned).suggestions?.[0];
+              reply = firstSuggestion(JSON.parse(cleaned).suggestions);
             } catch { /* no usable answer */ }
-            finish(reply, t('aiNoAnswer'));
+            void finish(reply, t('aiNoAnswer'));
             return;
           }
 
@@ -347,14 +371,14 @@ Return JSON: {"suggestions": ["self-reply"]}`,
             (serverResponse) => {
               const lost = chrome.runtime.lastError;
               if (!isOnScreen()) return;
-              finish(!lost && serverResponse?.ok ? serverResponse.data?.suggestions?.[0] : null, t('needKey'));
+              void finish(!lost && serverResponse?.ok ? firstSuggestion(serverResponse.data?.suggestions) : undefined, serverProblem(serverResponse));
             }
           );
         }
       );
     } catch {
       // The extension was reloaded.
-      finish(null, t('aiNoAnswer'));
+      void finish(undefined, t('aiNoAnswer'));
     }
   };
 
@@ -372,7 +396,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
       {selfReply && (
         <div className="reachos-tool-result">
           <p>{t('firstReplyHint')}</p>
-          <CopyCard text={selfReply} copiedAtStart />
+          <CopyCard text={selfReply.text} copiedAtStart={selfReply.copied} />
         </div>
       )}
     </>
@@ -384,7 +408,16 @@ Return JSON: {"suggestions": ["self-reply"]}`,
 // ---------------------------------------------------------------------------
 function TimingIndicator() {
   // Worked out here: the server must not hear from people who are not signed in.
-  const [{ currentStatus, message }] = useState(() => buildTimingData(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  const [timing] = useState(() => {
+    try {
+      return buildTimingData(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    } catch {
+      // A browser that does not know its time zone says "Etc/Unknown".
+      return null;
+    }
+  });
+  if (!timing) return null;
+  const { currentStatus, message } = timing;
   return <span className={currentStatus === 'good_now' ? 'reachos-good' : undefined}>{timingText(currentStatus, message)}</span>;
 }
 
@@ -568,16 +601,19 @@ function aiVerdict(score: number) {
   return t('ai_like');
 }
 
-function AiCheckRow({ analysis, isServerPending }: { analysis: AnalysisResult; isServerPending: boolean }) {
+function AiCheckRow({ analysis, isServerPending, failed }: { analysis: AnalysisResult; isServerPending: boolean; failed: boolean }) {
   const { aiSlopScore, isServerEnhanced } = analysis;
   return (
-    <div className="reachos-row reachos-line">
-      <span>{t('aiCheck')}</span>
-      <span className="reachos-muted" title={isServerEnhanced ? t('aiInScore') : undefined}>
-        {aiSlopScore != null
-          ? `${aiSlopScore}/100, ${aiVerdict(aiSlopScore)}`
-          : isServerPending ? t('checking') : t('notYet')}
-      </span>
+    <div>
+      <div className="reachos-row reachos-line">
+        <span>{t('aiCheck')}</span>
+        <span className="reachos-muted" title={isServerEnhanced ? t('aiInScore') : undefined}>
+          {aiSlopScore != null
+            ? `${aiSlopScore}/100, ${aiVerdict(aiSlopScore)}`
+            : isServerPending ? t('checking') : t('notYet')}
+        </span>
+      </div>
+      {failed && <p className="reachos-detail" role="status">{t('aiNoAnswer')}</p>}
     </div>
   );
 }
@@ -662,6 +698,9 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
   if (!forecast) return null;
 
   const calibrated = forecast.status === 'calibrated' && forecast.predictedReach != null;
+  const model = accountHealth?.reachModel;
+  // This account's forecast works, but the server or the extension has to catch up.
+  const outdated = model?.status === 'calibrated' && model.scoringContract !== SCORING_CONTRACT;
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
   return (
@@ -673,7 +712,7 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
           <svg className="reachos-chevron" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" /></svg>
         </span>
       </button>
-      {expanded && !calibrated && <p className="reachos-detail" title={forecast.reason}>{t('uncalibratedDetail')}</p>}
+      {expanded && !calibrated && <p className="reachos-detail" title={forecast.reason}>{t(outdated ? 'outdatedDetail' : 'uncalibratedDetail')}</p>}
       {expanded && calibrated && (
         <div className="reachos-detail">
           {forecast.reachLow != null && forecast.reachHigh != null && (
@@ -747,7 +786,8 @@ function useLimitedScore(text: string): boolean {
 interface ScoreOverlayProps {
   analysis: AnalysisResult | null;
   isServerPending: boolean;
-  serverError: boolean;
+  /** Why the automatic AI check of this draft has no result. */
+  checkProblem: 'serverUnavailable' | 'aiNoAnswer' | null;
   currentText?: string;
   hasMedia?: boolean;
   mediaType?: 'image' | 'video' | 'gif' | 'poll';
@@ -756,7 +796,7 @@ interface ScoreOverlayProps {
   hasExternalLink?: boolean;
 }
 
-export function ScoreOverlay({ analysis, isServerPending, serverError, currentText = '', hasMedia = false, mediaType, isQuoteTweet, quotedMediaType }: ScoreOverlayProps) {
+export function ScoreOverlay({ analysis, isServerPending, checkProblem, currentText = '', hasMedia = false, mediaType, isQuoteTweet, quotedMediaType }: ScoreOverlayProps) {
   const [minimized, setMinimized] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -813,7 +853,7 @@ export function ScoreOverlay({ analysis, isServerPending, serverError, currentTe
           {limited && <span className="reachos-warn" title={t('limitedScoreWhy')}>{t('limitedScore')}</span>}
           <TimingIndicator />
           <TrendingLine alignment={analysis.trendingAlignment} />
-          {serverError && <span className="reachos-warn">{t('serverUnavailable')}</span>}
+          {checkProblem === 'serverUnavailable' && <span className="reachos-warn">{t('serverUnavailable')}</span>}
         </div>
 
         <Buckets signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
@@ -827,7 +867,7 @@ export function ScoreOverlay({ analysis, isServerPending, serverError, currentTe
         )}
         <div className="reachos-section reachos-lines">
           <ReachForecastPanel text={currentText} hasMedia={hasMedia} mediaType={mediaType} isQuoteTweet={isQuoteTweet} />
-          <AiCheckRow analysis={analysis} isServerPending={isServerPending} />
+          <AiCheckRow analysis={analysis} isServerPending={isServerPending} failed={checkProblem === 'aiNoAnswer' && !isServerPending} />
         </div>
       </section>
     </div>
