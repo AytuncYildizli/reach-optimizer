@@ -10,7 +10,7 @@ const idAt = (ms: number) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 let tracker: typeof import('./post-tracker');
 let linked: OwnPost[];
 
-/** What X shows besides the text: a preview of a page, a quoted post, or a "Show more" button. */
+/** What X shows besides the text: a preview of a page, the post with this ID, or a "Show more" button. */
 interface Extras {
   preview?: string;
   quote?: string;
@@ -18,10 +18,10 @@ interface Extras {
 }
 
 function card({ preview, quote, cut = false }: Extras = {}): HTMLElement {
-  const part = (textContent: string | undefined) => (textContent === undefined ? [] : [{ textContent, closest: () => null }]);
+  const shows = (selector: string) => (selector.includes('data-href') ? selector.includes(`/status/${quote}"`) : cut);
   return {
-    querySelector: () => (cut ? {} : null),
-    querySelectorAll: (selector: string) => part(selector.includes('t.co') ? preview : quote),
+    querySelector: (selector: string) => (shows(selector) ? {} : null),
+    querySelectorAll: () => (preview === undefined ? [] : [{ textContent: preview, closest: () => null }]),
   } as unknown as HTMLElement;
 }
 
@@ -153,7 +153,7 @@ describe('isSameText', () => {
     ['a hidden link, the page has a preview', 'Read https://example.com/report', 'Read', { preview: 'A report. From example.com' }],
     ['a hidden link with letters outside ASCII', 'Besuch https://münchen.de/rathaus', 'Besuch', { preview: 'Rathaus. From münchen.de' }],
     ['a hidden bare domain', 'Read example.com', 'Read', { preview: 'Example. From example.com' }],
-    ['a hidden link to a post, X shows that post', 'So true https://x.com/ada/status/1', 'So true', { quote: 'Ada @ada Ship it' }],
+    ['a hidden link to a post, X shows that post', 'So true https://x.com/ada/status/1?s=20', 'So true', { quote: '1' }],
     ['a post that is only a link', 'https://example.com/report', '', { preview: 'A report. From example.com' }],
     ['a post that is only a bare domain', 'example.com', '', { preview: 'Example. From example.com' }],
     ['a post that starts with a link', 'https://example.com/report Full numbers are here', 'example.com/report Full numbers are here'],
@@ -174,7 +174,7 @@ describe('isSameText', () => {
     ['another ending of a long post', LONG, LONG.slice(0, 200) + 'and then it broke.'],
     ['another text with the same start as a link draft', 'Read this: https://example.com/abandoned', 'Read this carefully before making a decision'],
     ['a post without the link', 'Read this https://example.com/private', 'Read this'],
-    ['a quote instead of the link', 'Read this https://example.com/private', 'Read this', { quote: 'Ada @ada Ship it' }],
+    ['a quote instead of the link', 'Read this https://example.com/private', 'Read this', { quote: '1' }],
     ['another site', 'Read https://example.com/a today', 'Read example.org/a today'],
     ['another page of the same site', 'Read https://example.com/private?token=1 today', 'Read example.com/public today'],
     ['the home page of the same site', 'Read https://example.com/private today', 'Read example.com today'],
@@ -185,7 +185,7 @@ describe('isSameText', () => {
     ['a picture without text', 'https://example.com/report', ''],
     ['a preview of another site', 'https://example.com/report', '', { preview: 'News. From example.org' }],
     ['a preview of another site below the same words', 'Read this https://example.com/private', 'Read this', { preview: 'News. From example.org' }],
-    ['a quote of another author', 'So true https://x.com/ada/status/1', 'So true', { quote: 'Bob @bob Ship it' }],
+    ['a quote of another post', 'So true https://x.com/ada/status/1', 'So true', { quote: '11' }],
   ])('does not match %s', (_name, draft, shown, extras) => {
     expect(tracker.isSameText(draft, shown, card(extras))).toBe(false);
   });
