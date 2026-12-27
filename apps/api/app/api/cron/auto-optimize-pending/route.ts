@@ -3,6 +3,7 @@ import { env } from '@lib/env';
 import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 import { verifyCronAuth } from '@lib/cron-auth';
 import { ScoreEngine } from '@reach/rules-engine';
+import { parseSuggestions } from '@reach/ai-checks';
 import pg from 'pg';
 
 export const runtime = 'nodejs';
@@ -175,15 +176,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
 
     if (!response.ok) return [];
     const data = await response.json();
-    const raw = claudeText(data) || '{}';
-    const cleaned = raw
-      .replace(/```json\n?/g, '')
-      .replace(/```\n?/g, '')
-      .trim();
-    const result = JSON.parse(cleaned);
-    return (result.suggestions || []).filter(
-      (s: string) => s && s.length > 10 && s.length <= 280,
-    );
+    return parseSuggestions(claudeText(data), { minLength: 11, maxLength: 280 });
   } catch {
     return [];
   }

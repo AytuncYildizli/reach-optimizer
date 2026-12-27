@@ -3,7 +3,8 @@ import type { PostContext, TweetInput } from '@reach/shared-types';
 const URL_REGEX = /https?:\/\/\S+/i;
 
 export function buildContext(input: TweetInput): PostContext {
-  const text = input.text ?? '';
+  // Phones and word processors type ’ where the signal patterns expect '.
+  const text = (input.text ?? '').replace(/[‘’]/g, "'");
   const lines = text.split('\n');
   const firstLine = lines[0] ?? '';
   // When the caller knows media is attached but can't differentiate the type

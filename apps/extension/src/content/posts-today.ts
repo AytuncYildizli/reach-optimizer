@@ -22,12 +22,23 @@ let cached = 0;
 // yesterday's count into a new day's storage entry.
 let primedKey: string | null = null;
 
+// Every open X tab bumps the same stored count. Without this a tab keeps
+// scoring against the count it loaded, and its next post writes that stale
+// count back over the other tabs' posts.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const stored = changes[todayKey()]?.newValue;
+  if (area === 'local' && typeof stored === 'number') cached = Math.max(cached, stored);
+});
+
 /** Load today's count from storage into the in-memory cache. */
 export async function primePostsToday(): Promise<void> {
   const key = todayKey();
   if (primedKey === key) return;
+  // What is in memory is yesterday's count, or none yet. A post another tab
+  // makes during the read raises it again, and the read must not undo that.
+  cached = 0;
   const stored = await chrome.storage.local.get(key);
-  cached = typeof stored[key] === 'number' ? stored[key] : 0;
+  if (typeof stored[key] === 'number') cached = Math.max(cached, stored[key]);
   primedKey = key;
 }
 
