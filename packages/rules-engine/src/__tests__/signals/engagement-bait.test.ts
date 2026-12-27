@@ -61,6 +61,13 @@ describe('engagement bait (X PROMOTES_* labels)', () => {
     }
   });
 
+  it('stays fast on thousands of spaces, and still sees the words around them', () => {
+    const started = performance.now();
+    expect(detectEngagementBait(`Reply ${' '.repeat(20_000)}with notes`)).toEqual([]);
+    expect(detectEngagementBait(`Reply YES ${' '.repeat(20_000)}and I'll send it`)).toEqual(['promotes_replies']);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('learned weights cannot lift an excluded head back above zero', () => {
     const learned = new ScoreEngine({ 'signal:reply': 6 });
     const r = learned.evaluate({
