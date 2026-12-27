@@ -5,7 +5,7 @@ import { detectSlopHeuristic, type SlopResult } from './slop-detector';
 import { buildSlopAnalysisPrompt } from './prompts/slop-analysis';
 import { buildHookQualityPrompt, type HookQualityResult } from './prompts/hook-quality';
 import { buildHookSuggestionsPrompt } from './prompts/hook-suggestions';
-import type { RuleResult } from '@reach/shared-types';
+import { CLAUDE_REQUEST, claudeText, type RuleResult } from '@reach/shared-types';
 
 export interface ServerAnalysisResult {
   slopScore: number;
@@ -84,9 +84,7 @@ export class AIAnalyzer {
           'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 512,
-          temperature: 0.3,
+          ...CLAUDE_REQUEST,
           system: prompt.system,
           messages: [{ role: 'user', content: prompt.user }],
         }),
@@ -98,7 +96,7 @@ export class AIAnalyzer {
       }
 
       const data = await response.json();
-      return parseSuggestions(data.content?.[0]?.text);
+      return parseSuggestions(claudeText(data));
     } catch (error) {
       throw new Error('Claude hook suggestions failed: ' + (error instanceof Error ? error.message : String(error)));
     }

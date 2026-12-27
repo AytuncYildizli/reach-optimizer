@@ -396,7 +396,7 @@ pnpm typecheck
 | Extension | React 19, Vite, Manifest V3, Shadow DOM |
 | API | Next.js 15, Vercel Serverless |
 | Database | Prisma 6, PostgreSQL (Neon) |
-| AI | Anthropic Claude (Haiku 4.5 for speed, Sonnet 4.6 for ideas) |
+| AI | Anthropic Claude (Haiku 5.5) |
 | Monorepo | Turborepo, pnpm |
 | Language | TypeScript (strict) |
 

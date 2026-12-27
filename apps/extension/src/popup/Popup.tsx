@@ -388,7 +388,6 @@ function SettingsTab() {
         type: 'DIRECT_ANTHROPIC',
         systemPrompt: 'Reply with exactly: ok',
         userPrompt: 'ping',
-        maxTokens: 8,
         apiKeyOverride: anthropicKey.trim() || undefined,
       },
       (response) => {

@@ -3,6 +3,7 @@ import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { prisma } from '@lib/db';
 import { env } from '@lib/env';
 import { extractJson } from '@reach/ai-checks';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -67,9 +68,7 @@ Return ONLY a JSON array with this exact format, no other text:
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1024,
-        temperature: 0.7,
+        ...CLAUDE_REQUEST,
         messages: [{ role: 'user', content: userPrompt }],
       }),
     });
@@ -80,7 +79,7 @@ Return ONLY a JSON array with this exact format, no other text:
     }
 
     const data = await response.json();
-    const parsed = extractJson(data.content?.[0]?.text, isIdeaList);
+    const parsed = extractJson(claudeText(data), isIdeaList);
     if (!isIdeaList(parsed)) throw new Error('Model reply held no suggestions');
     const suggestions = parsed.filter(hasText);
 

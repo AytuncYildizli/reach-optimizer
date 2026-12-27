@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 import { draftText, readJsonObject } from '@lib/validation';
 import { SAME_LANGUAGE, parseSuggestions } from '@reach/ai-checks';
 import type { ErrorResponse } from '@reach/shared-types';
@@ -22,9 +23,7 @@ async function generateSelfReply(apiKey: string, tweetContent: string): Promise<
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 512,
-      temperature: 0.5,
+      ...CLAUDE_REQUEST,
       system: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. It MUST be directly related to the tweet content and in the SAME LANGUAGE.
 
 ${SAME_LANGUAGE}
@@ -57,7 +56,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
   }
 
   const data = await response.json();
-  const suggestions = parseSuggestions(data.content?.[0]?.text);
+  const suggestions = parseSuggestions(claudeText(data));
   if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
   return suggestions;
 }
@@ -74,9 +73,7 @@ async function generateHookSuggestions(apiKey: string, tweetContent: string): Pr
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 512,
-      temperature: 0.3,
+      ...CLAUDE_REQUEST,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
 ${SAME_LANGUAGE}
@@ -122,7 +119,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`,
   }
 
   const data = await response.json();
-  const suggestions = parseSuggestions(data.content?.[0]?.text);
+  const suggestions = parseSuggestions(claudeText(data));
   if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
   return suggestions;
 }

@@ -3,6 +3,7 @@ import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
 import { optimizeDraft, roundLimit } from '@lib/optimize';
 import { draftText, mediaType, readJsonObject } from '@lib/validation';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 import { ScoreEngine } from '@reach/rules-engine';
 import { SAME_LANGUAGE, parseSuggestions } from '@reach/ai-checks';
 
@@ -70,7 +71,7 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
     const response = await requestVariations(apiKey, seedText, round);
     if (!response.ok) return [];
     const data = await response.json();
-    return parseSuggestions(data.content?.[0]?.text, { minLength: 11, maxLength: 280 });
+    return parseSuggestions(claudeText(data), { minLength: 11, maxLength: 280 });
   } catch (error) {
     console.error('[AutoOptimize] Variation request failed:', error);
     return [];
@@ -82,9 +83,6 @@ function requestVariations(apiKey: string, seedText: string, round: number): Pro
     ? 'Version 1: Reorder to lead with the strongest existing claim. Version 2: Start with a question the tweet answers. Version 3: Make the hook more provocative while keeping the same framing.'
     : 'Rearrange the existing content more aggressively. Try different sentence structures. Each version should try a DIFFERENT arrangement of the SAME content.';
 
-  // Lower temperature to reduce hallucination — 0.4 base, slight increase per round
-  const temperature = Math.min(0.4 + (round * 0.05), 0.6);
-
   return fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -93,9 +91,7 @@ function requestVariations(apiKey: string, seedText: string, round: number): Pro
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 1024,
-      temperature,
+      ...CLAUDE_REQUEST,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
 ${SAME_LANGUAGE}

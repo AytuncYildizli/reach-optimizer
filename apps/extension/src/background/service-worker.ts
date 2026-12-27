@@ -1,3 +1,5 @@
+import { CLAUDE_REQUEST, claudeText } from "@reach/shared-types";
+
 const DEFAULT_API_BASE = "https://reach-optimizer.vercel.app";
 
 type MessageType =
@@ -27,9 +29,6 @@ interface Message {
   // DIRECT_ANTHROPIC fields
   systemPrompt?: string;
   userPrompt?: string;
-  model?: string;
-  maxTokens?: number;
-  temperature?: number;
   /** Override the stored Anthropic key (used by Settings "Test Key" so users
    * can validate a newly-typed key before saving it). */
   apiKeyOverride?: string;
@@ -136,9 +135,7 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
         "anthropic-dangerous-direct-browser-access": "true",
       },
       body: JSON.stringify({
-        model: message.model || "claude-haiku-4-5-20251001",
-        max_tokens: message.maxTokens || 1024,
-        temperature: message.temperature ?? 0.3,
+        ...CLAUDE_REQUEST,
         system: message.systemPrompt || "",
         messages: [{ role: "user", content: message.userPrompt || "" }],
       }),
@@ -150,8 +147,8 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
     }
 
     const data = await response.json();
-    const text = data.content?.[0]?.text ?? "";
-    return { ok: true, data: { text } };
+    const text = claudeText(data);
+    return text ? { ok: true, data: { text } } : { ok: false, error: `Claude gave no answer (${data.stop_reason})` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
