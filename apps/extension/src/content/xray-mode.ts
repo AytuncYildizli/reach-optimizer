@@ -193,7 +193,8 @@ function scoreTweet(tweetEl: HTMLElement): void {
   const previous = scoredTweets.get(tweetEl);
   const text = tweetText(tweetEl);
   const link = postLink(tweetEl);
-  postSeen(link, text, tweetEl);
+  const isCut = !!ownElement(tweetEl, 'div[lang] button, [data-testid="tweet-text-show-more-link"]');
+  postSeen(link, text, isCut, tweetEl);
   const actionBar = actionBarFor(tweetEl);
   if (text.length < 5 || !actionBar) {
     previous?.pill.remove();
