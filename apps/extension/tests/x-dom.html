@@ -17,7 +17,7 @@
   <div role="group"><button data-testid="reply"></button></div>
 </article>
 <script type="module">
-  import { ComposerDetector, composerScope, isReplyEditor, placeOverlay } from '../src/content/composer-detector.ts';
+  import { ComposerDetector, composerScope, draftKind, placeOverlay } from '../src/content/composer-detector.ts';
   import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
 
   const results = document.querySelector('#results');
@@ -174,7 +174,7 @@
     post.querySelector('[lang]').insertAdjacentHTML('afterend', below);
     document.body.append(post);
   }
-  const draft = words => ({ text: words, score: 61, predictedReach: 0, isReply: false, startedAt: now, editedAt: now });
+  const draft = words => ({ text: words, score: 61, predictedReach: 0, kind: 'post', startedAt: now, editedAt: now });
   const long = 'We cut onboarding from nine days to two by deleting steps nobody could explain to us. '.repeat(4);
   draftLeftComposer(draft('Shipping beats planning 🚀 most weeks'));
   draftLeftComposer(draft('Full numbers here: https://example.com/a/very/long/report'));
@@ -254,11 +254,15 @@
   dialog.innerHTML = '<div data-composer="v2"><textarea></textarea></div>';
   document.body.append(dialog);
   const box = dialog.querySelector('textarea');
-  check(!isReplyEditor(box), 'a dialog with only a text box writes a post');
+  check(draftKind(box) === 'post', 'a dialog with only a text box writes a post');
   box.after(document.createElement('article'));
-  check(!isReplyEditor(box), 'a quoted post below the text box is no reply');
+  check(draftKind(box) === 'post', 'a quoted post below the text box is no reply');
   dialog.prepend(document.createElement('article'));
-  check(isReplyEditor(box), 'a dialog with a post above the text box writes a reply');
+  check(draftKind(box) === 'reply', 'a dialog with a post above the text box writes a reply');
+  const part = document.createElement('textarea');
+  box.after(part);
+  check(draftKind(box) === 'reply' && draftKind(part) === 'thread', 'a second text box in the same composer writes the next post of a thread');
+  part.remove();
   dialog.remove();
   const left = [];
   const third = new ComposerDetector((_editor, _text, finalText) => { if (finalText) left.push(finalText); });

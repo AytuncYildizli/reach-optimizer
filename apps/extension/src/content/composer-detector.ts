@@ -33,13 +33,19 @@ export function composerScope(editor: HTMLElement): HTMLElement {
   return editor;
 }
 
-/** Whether this editor answers a post: it is on that post's page, or in a dialog that shows the post above it. */
-export function isReplyEditor(editor: HTMLElement): boolean {
+/** What an editor writes: a post of its own, an answer to one, or a later post of a thread. */
+export type DraftKind = 'post' | 'reply' | 'thread';
+
+export function draftKind(editor: HTMLElement): DraftKind {
+  // X gives every post of a thread its own text box in one composer. The older editor reads only the first.
+  if (editor instanceof HTMLTextAreaElement && composerScope(editor).querySelector('textarea') !== editor) return 'thread';
   const dialog = editor.closest(DIALOG);
-  if (!dialog) return /^\/\w+\/status\/\d/.test(location.pathname);
-  return Array.from(dialog.querySelectorAll('article')).some(
+  if (!dialog) return /^\/\w+\/status\/\d/.test(location.pathname) ? 'reply' : 'post';
+  // In a dialog, the post that gets the answer is above the text box. A quoted one is below it.
+  const answers = Array.from(dialog.querySelectorAll('article')).some(
     post => !!(post.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING),
   );
+  return answers ? 'reply' : 'post';
 }
 
 function findComposer(current: HTMLElement | null): HTMLElement | null {
