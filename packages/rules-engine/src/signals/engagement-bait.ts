@@ -30,9 +30,10 @@ const CLICK_BAIT: RegExp[] = [
   /\blink\s+in\s+(my\s+)?bio\b/i,
 ];
 
-// What the author does is no request: "I reply with notes and I'll add numbers."
+// What the author does is no request: "I reply with notes", "We'll send this to everyone who joins".
+// "Can we retweet this" is one.
 const OWN_ACTION =
-  /\b(?:i|we) (?:\w+ )?(?:comment|reply|type|drop|leave|say|tag|rt|retweet|repost|share|send|forward|spread|click|tap)\b/gi;
+  /(?<!\b(?:can|could) )\b((?:i|we)(?:['’]ll)?) (?:\w+ )?(?:comment|reply|type|drop|leave|say|tag|rt|retweet|repost|share|send|forward|spread|click|tap)\b/gi;
 
 const EXCLUDED_HEADS: Record<EngagementBaitKind, readonly SignalName[]> = {
   promotes_replies: ['reply', 'click', 'cont_click_dwell_time'],
@@ -51,7 +52,7 @@ const ADVICE: Record<EngagementBaitKind, string> = {
 
 export function detectEngagementBait(text: string): EngagementBaitKind[] {
   // Never more than one space at a time: the patterns take seconds on thousands of them.
-  const t = stripUrls(text).replace(/\s+/g, ' ').replace(OWN_ACTION, '.');
+  const t = stripUrls(text).replace(/\s+/g, ' ').replace(OWN_ACTION, '$1.');
   const kinds: EngagementBaitKind[] = [];
   if (REPLY_BAIT.some((r) => r.test(t))) kinds.push('promotes_replies');
   if (SHARE_BAIT.some((r) => r.test(t))) kinds.push('promotes_shares');
