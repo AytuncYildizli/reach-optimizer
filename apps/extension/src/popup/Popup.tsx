@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { LOCALES } from '../content/i18n';
-import { LOCAL_PROGRAMS, getLocalProgram, requestLocalPermission, type LocalProgram } from '../local-ai';
+import { LOCAL_PROGRAMS, getLocalProgram, requestLocalPermission, supportedPrograms, type LocalProgram } from '../local-ai';
 import { LocalAi } from './LocalAi';
 import { formatNumber, metricLabels, type TrackedTweet } from './tracked-tweets';
 
@@ -337,6 +337,7 @@ function SettingsTab() {
   const [anthropicKey, setAnthropicKey] = useState('');
   const [locale, setLocale] = useState('');
   const [program, setProgram] = useState<LocalProgram | null>(null);
+  const [programs, setPrograms] = useState<LocalProgram[]>([]);
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -350,6 +351,7 @@ function SettingsTab() {
     });
     chrome.storage.local.get('locale', (r) => setLocale((r.locale as string) ?? ''));
     void getLocalProgram().then(setProgram);
+    void supportedPrograms().then(setPrograms);
   }, []);
 
   const handleSave = () => {
@@ -447,7 +449,7 @@ function SettingsTab() {
           style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', border: '1px solid #ddd', borderRadius: 8, fontSize: 12, background: '#fff', color: 'inherit' }}
         >
           <option value="">My Anthropic API key</option>
-          {Object.entries(LOCAL_PROGRAMS).map(([id, name]) => <option key={id} value={id}>{name} on this computer</option>)}
+          {programs.map((id) => <option key={id} value={id}>{LOCAL_PROGRAMS[id]} on this computer</option>)}
         </select>
       </label>
       {program && <LocalAi key={program} program={program} />}

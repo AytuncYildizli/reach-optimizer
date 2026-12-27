@@ -26,6 +26,13 @@ export async function getLocalProgram(): Promise<LocalProgram | null> {
   return typeof aiProvider === 'string' && Object.hasOwn(LOCAL_PROGRAMS, aiProvider) ? (aiProvider as LocalProgram) : null;
 }
 
+/** The programs the helper can run on this system, as in tools/local-ai/install.mjs. */
+export async function supportedPrograms(): Promise<LocalProgram[]> {
+  const { os } = await chrome.runtime.getPlatformInfo();
+  if (os === 'mac') return ['claude', 'codex'];
+  return os === 'linux' ? ['claude'] : [];
+}
+
 /** Call from a click. Chrome shows its question only then. */
 export function requestLocalPermission(): Promise<boolean> {
   return chrome.permissions.request(PERMISSION);
