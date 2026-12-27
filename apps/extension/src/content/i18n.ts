@@ -52,6 +52,7 @@ const en = {
   alreadyStrong: 'Your post is already strong',
   alreadyStrongDetail: "AI couldn't find a version that scores higher. Try changing the content or adding a question.",
   needKey: 'Add your Anthropic API key in the extension popup, under Settings, to use this.',
+  aiNoAnswer: 'Claude gave no usable answer. Try again, or test your key in the extension popup, under Settings.',
   firstReply: 'Write first reply',
   firstReplyHint: 'Copied! Post your tweet first, then paste this as your first reply:',
   // Forecast
@@ -123,6 +124,7 @@ const ui: Record<Locale, Record<UiKey, string>> = {
     alreadyStrong: 'Tweetin zaten güçlü',
     alreadyStrongDetail: 'AI daha yüksek puan alan bir hali bulamadı. İçeriği değiştir ya da bir soru ekle.',
     needKey: 'Bunu kullanmak için uzantının Settings sekmesine Anthropic API anahtarını ekle.',
+    aiNoAnswer: 'Claude işe yarar bir cevap vermedi. Tekrar dene ya da uzantının Settings sekmesinden anahtarını test et.',
     firstReply: 'İlk yanıtı yaz',
     firstReplyHint: 'Kopyalandı! Önce tweetini at, sonra bunu ilk yanıt olarak yapıştır:',
     reachForecast: 'Erişim tahmini',

@@ -357,24 +357,17 @@ function SettingsTab() {
     });
   };
 
-  const handleTestServer = () => {
+  const handleTestServer = async () => {
     setTesting(true);
     setTestResult(null);
+    // The address in the box. The saved one, which the service worker uses, can be another.
     const url = apiBase.trim().replace(/\/+$/, '') || DEFAULT_API_BASE;
-    chrome.runtime.sendMessage(
-      { type: 'API_REQUEST', endpoint: '/api/health', method: 'GET' },
-      (response) => {
-        setTesting(false);
-        if (response?.ok && response.data?.status === 'ok') {
-          setTestResult('ok');
-        } else {
-          fetch(`${url}/api/health`)
-            .then(r => r.json())
-            .then(d => setTestResult(d?.status === 'ok' ? 'ok' : 'fail'))
-            .catch(() => setTestResult('fail'));
-        }
-      },
-    );
+    const ok = await fetch(`${url}/api/health`)
+      .then((r) => r.json())
+      .then((d) => d?.status === 'ok')
+      .catch(() => false);
+    setTesting(false);
+    setTestResult(ok ? 'ok' : 'fail');
   };
 
   const handleTestKey = () => {

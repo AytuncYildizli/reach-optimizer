@@ -401,7 +401,7 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string, fina
     latestScore = 0;
     latestClientAnalysis = null;
     if (serverTimer) { clearTimeout(serverTimer); serverTimer = null; }
-    chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: 0 });
+    chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: null });
     return;
   }
 

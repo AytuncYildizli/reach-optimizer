@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
 import { AI_CHECK_LIMITS } from "@reach/shared-types";
+import { buildTimingData } from "@reach/rules-engine";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
 import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
@@ -9,6 +10,18 @@ import { AI_ICON, SIGNAL_ICONS } from "./signal-icons";
 
 /** The model sees the tweet, so it knows the language better than a guess in code would. */
 const SAME_LANGUAGE = 'Write in the language the original tweet is written in, whatever it is. Never translate it. A few English product names or terms do not make a tweet English.';
+
+/** Whether `text` is still the draft on screen. An answer about an older draft must not show up under the new one. */
+function useIsOnScreen(text: string): () => boolean {
+  const latest = useRef(text);
+  latest.current = text;
+  return () => latest.current === text;
+}
+
+/** Only without a key of the user's own may a draft go to the server. */
+function hasNoKey(response: { error?: string } | undefined): boolean {
+  return !!response?.error?.includes('No Anthropic API key');
+}
 
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
@@ -31,7 +44,7 @@ function AutoOptimizeSection({
 }) {
   const [results, setResults] = useState<{ text: string; score: number }[]>([]);
   const [loading, setLoading] = useState(false);
-  const [noKeyError, setNoKeyError] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [alreadyGood, setAlreadyGood] = useState(false);
   // Local baseline used both for filtering variations AND for the displayed
   // delta. The `originalScore` prop may include the server's AI/trending
@@ -39,13 +52,13 @@ function AutoOptimizeSection({
   // the local baseline is the apples-to-apples comparison.
   const [localBaseline, setLocalBaseline] = useState<number>(originalScore);
 
-  useEffect(() => { setResults([]); setNoKeyError(false); setAlreadyGood(false); }, [text]);
+  const reset = () => { setLoading(false); setResults([]); setProblem(null); setAlreadyGood(false); };
+  useEffect(reset, [text]);
+  const isOnScreen = useIsOnScreen(text);
 
   const handleOptimize = async () => {
+    reset();
     setLoading(true);
-    setResults([]);
-    setNoKeyError(false);
-    setAlreadyGood(false);
 
     // 1. Score original with correct context
     const originalResult = localEngine.evaluate({ text, platform: 'x', isThread: false, hasMedia: !!hasMedia, mediaType, isQuoteTweet, quotedMediaType });
@@ -104,11 +117,12 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           userPrompt,
         },
         (response) => {
-          if (chrome.runtime.lastError) { setLoading(false); return; }
+          const lost = chrome.runtime.lastError;
+          if (!isOnScreen()) return;
 
-          if (response?.ok && response.data?.text) {
+          if (!lost && response?.ok && response.data?.text) {
             processAiResponse(response.data.text, origScore);
-          } else if (response?.error?.includes('No Anthropic API key')) {
+          } else if (hasNoKey(response)) {
             // Fallback: try server
             chrome.runtime.sendMessage(
               { type: 'API_REQUEST', endpoint: '/api/tweets/auto-optimize', method: 'POST',
@@ -126,8 +140,10 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
                   quotedMediaType,
                 } },
               (serverResponse) => {
+                const lost = chrome.runtime.lastError;
+                if (!isOnScreen()) return;
                 setLoading(false);
-                if (serverResponse?.ok && serverResponse.data?.success) {
+                if (!lost && serverResponse?.ok && serverResponse.data?.success) {
                   const serverResults = serverResponse.data.data.rounds
                     .flatMap((r: { alternatives: { text: string; score: number }[] }) => r.alternatives)
                     .filter((v: { score: number }) => v.score > origScore)
@@ -139,17 +155,20 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
                     setResults(serverResults);
                   }
                 } else {
-                  setNoKeyError(true);
+                  setProblem(t('needKey'));
                 }
               }
             );
           } else {
             setLoading(false);
+            setProblem(t('aiNoAnswer'));
           }
         }
       );
     } catch {
+      // The extension was reloaded.
       setLoading(false);
+      setProblem(t('aiNoAnswer'));
     }
 
     function processAiResponse(rawText: string, baseScore: number) {
@@ -179,6 +198,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
         }
       } catch {
         setLoading(false);
+        setProblem(t('aiNoAnswer'));
       }
     }
   };
@@ -197,7 +217,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           <strong>{t('alreadyStrong')}</strong> {t('alreadyStrongDetail')}
         </p>
       )}
-      {noKeyError && <p className="reachos-tool-result">{t('needKey')}</p>}
+      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
       {results.length > 0 && (
         <div className="reachos-tool-result">
           {results.map((s) => (
@@ -275,18 +295,27 @@ function ReplyCoachBanner() {
 // ---------------------------------------------------------------------------
 function SelfReplyGenerator({ text }: { text: string }) {
   const [selfReply, setSelfReply] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const isOnScreen = useIsOnScreen(text);
 
   const handleGenerate = () => {
     setLoading(true);
-    const timeout = setTimeout(() => setLoading(false), 15000);
+    setProblem(null);
+    const finish = (reply: unknown, otherwise: string) => {
+      setLoading(false);
+      if (typeof reply !== 'string' || !reply) { setProblem(otherwise); return; }
+      setSelfReply(reply);
+      navigator.clipboard.writeText(reply).catch(() => {});
+    };
 
     // Try BYOK first (direct Anthropic)
-    chrome.runtime.sendMessage(
-      {
-        type: 'DIRECT_ANTHROPIC',
-        systemPrompt: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. ${SAME_LANGUAGE} Return ONLY valid JSON.`,
-        userPrompt: `Write 1 self-reply for this tweet. RULES:
+    try {
+      chrome.runtime.sendMessage(
+        {
+          type: 'DIRECT_ANTHROPIC',
+          systemPrompt: `You write self-replies for X/Twitter. A self-reply is the FIRST reply the author posts under their own tweet. ${SAME_LANGUAGE} Return ONLY valid JSON.`,
+          userPrompt: `Write 1 self-reply for this tweet. RULES:
 1. SAME LANGUAGE as the original
 2. Reference a SPECIFIC concept from the original tweet
 3. Add ONE specific detail or pointed question about something in the tweet
@@ -296,43 +325,41 @@ function SelfReplyGenerator({ text }: { text: string }) {
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
 Return JSON: {"suggestions": ["self-reply"]}`,
-      },
-      (response) => {
-        if (response?.ok && response.data?.text) {
-          clearTimeout(timeout);
-          setLoading(false);
-          try {
-            const cleaned = response.data.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-            const parsed = JSON.parse(cleaned);
-            if (parsed.suggestions?.[0]) {
-              setSelfReply(parsed.suggestions[0]);
-              navigator.clipboard.writeText(parsed.suggestions[0]);
-              return;
-            }
-          } catch { /* fall through to server */ }
-        }
-
-        // Fallback to server
-        chrome.runtime.sendMessage(
-          { type: 'API_REQUEST', endpoint: '/api/suggest', method: 'POST',
-            body: { content: text, type: 'self-reply' } },
-          (serverResponse) => {
-            clearTimeout(timeout);
-            setLoading(false);
-            if (chrome.runtime.lastError) return;
-            if (serverResponse?.ok && serverResponse.data?.success && serverResponse.data.suggestions?.length > 0) {
-              const reply = serverResponse.data.suggestions[0];
-              setSelfReply(reply);
-              navigator.clipboard.writeText(reply);
-            }
+        },
+        (response) => {
+          const lost = chrome.runtime.lastError;
+          if (!isOnScreen()) return;
+          // With a key of their own, the user was told that nothing goes to the server.
+          if (!hasNoKey(response)) {
+            let reply: unknown;
+            try {
+              const cleaned = (lost ? '' : response?.data?.text ?? '').replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+              reply = JSON.parse(cleaned).suggestions?.[0];
+            } catch { /* no usable answer */ }
+            finish(reply, t('aiNoAnswer'));
+            return;
           }
-        );
-      }
-    );
+
+          // Fallback to server
+          chrome.runtime.sendMessage(
+            { type: 'API_REQUEST', endpoint: '/api/suggest', method: 'POST',
+              body: { content: text, type: 'self-reply' } },
+            (serverResponse) => {
+              const lost = chrome.runtime.lastError;
+              if (!isOnScreen()) return;
+              finish(!lost && serverResponse?.ok ? serverResponse.data?.suggestions?.[0] : null, t('needKey'));
+            }
+          );
+        }
+      );
+    } catch {
+      // The extension was reloaded.
+      finish(null, t('aiNoAnswer'));
+    }
   };
 
   // Reset when text changes
-  useEffect(() => { setSelfReply(null); }, [text]);
+  useEffect(() => { setLoading(false); setSelfReply(null); setProblem(null); }, [text]);
 
   if (!text || text.length < 20) return null;
 
@@ -341,6 +368,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
       <button className="reachos-btn" onClick={handleGenerate} disabled={loading}>
         {loading ? t('writing') : t('firstReply')}
       </button>
+      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
       {selfReply && (
         <div className="reachos-tool-result">
           <p>{t('firstReplyHint')}</p>
@@ -355,34 +383,13 @@ Return JSON: {"suggestions": ["self-reply"]}`,
 // TimingIndicator — shows best posting time below the score
 // ---------------------------------------------------------------------------
 function TimingIndicator() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [status, setStatus] = useState<'good_now' | 'better_later' | 'off_peak' | null>(null);
-
-  useEffect(() => {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    try {
-      chrome.runtime.sendMessage(
-        { type: 'API_REQUEST', endpoint: `/api/timing?timezone=${encodeURIComponent(tz)}`, method: 'GET' },
-        (response) => {
-          if (chrome.runtime.lastError) return;
-          if (response?.ok && response.data?.success) {
-            setMessage(response.data.data.message);
-            setStatus(response.data.data.currentStatus);
-          }
-        }
-      );
-    } catch {
-      // Extension context may be invalid
-    }
-  }, []);
-
-  if (!message) return null;
-
-  return <span className={status === 'good_now' ? 'reachos-good' : undefined}>{timingText(status, message)}</span>;
+  // Worked out here: the server must not hear from people who are not signed in.
+  const [{ currentStatus, message }] = useState(() => buildTimingData(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  return <span className={currentStatus === 'good_now' ? 'reachos-good' : undefined}>{timingText(currentStatus, message)}</span>;
 }
 
-/** The API sends English sentences. Rebuild the known ones in the panel language. */
-function timingText(status: 'good_now' | 'better_later' | 'off_peak' | null, message: string): string {
+/** The message is an English sentence. Rebuild the known ones in the panel language. */
+function timingText(status: ReturnType<typeof buildTimingData>['currentStatus'], message: string): string {
   if (status === 'good_now') return t('goodTimeNow');
   const when = timeIn(message);
   return when ? t('bestTime', { when }) : message;

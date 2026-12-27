@@ -322,11 +322,11 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 146 tests
+│   │   └── src/__tests__/      # 158 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
-│   │   └── src/__tests__/      # 13 tests
+│   │   └── src/__tests__/      # 51 tests
 │   └── shared-types/           # TypeScript types for all packages
 ├── docs/
 │   └── prd-self-learning-reach-engine.md
@@ -369,10 +369,10 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (304 passing: 146 rules-engine, 41 ai-checks, 98 api, 19 extension)
+# All tests (355 passing: 158 rules-engine, 51 ai-checks, 103 api, 43 extension)
 pnpm test
 
-# Rules engine only (146 tests)
+# Rules engine only (158 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers

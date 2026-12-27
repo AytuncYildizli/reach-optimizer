@@ -62,7 +62,13 @@ chrome.runtime.onMessage.addListener(
         return true;
 
       case "UPDATE_BADGE": {
-        const score = (message as { type: string; score: number }).score;
+        const score = (message as { type: string; score: number | null }).score;
+        // Without a draft there is no number to show.
+        if (score === null) {
+          chrome.action.setBadgeText({ text: "" });
+          sendResponse({ success: true });
+          return true;
+        }
         const color =
           score >= 86
             ? "#1d9bf0"
@@ -154,20 +160,42 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
   }
 }
 
+/** The session token, or nothing when there is none or it has run out. */
+async function sessionToken(): Promise<string | undefined> {
+  const { authToken } = await chrome.storage.local.get("authToken");
+  if (typeof authToken !== "string" || !authToken) return undefined;
+  if (!hasExpired(authToken)) return authToken;
+  await forgetSession(authToken);
+  return undefined;
+}
+
+/** Whether a token says it has run out. One that cannot be read is left for the server to judge. */
+function hasExpired(token: string): boolean {
+  try {
+    const payload = token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/** Signs out, unless a new session was started in the meantime. */
+async function forgetSession(token: string): Promise<void> {
+  const { authToken } = await chrome.storage.local.get("authToken");
+  if (authToken === token) await chrome.storage.local.remove(["authToken", "userInfo"]);
+}
+
 async function handleApiRequest(
   endpoint: string,
   method: string,
   body?: unknown
 ): Promise<unknown> {
   try {
-    const apiBase = await getApiBase();
-    const result = await chrome.storage.local.get("authToken");
-    const token = result.authToken as string | undefined;
+    const token = await sessionToken();
 
-    // The privacy policy says nothing a signed-out user types reaches the
-    // server. Every route that takes a body needs a sign-in, so answer as the
-    // server would, without sending the body.
-    if (body !== undefined && !token) {
+    // The privacy policy says the server receives nothing at all from users who
+    // are not signed in, so answer as the server would, without asking it.
+    if (!token) {
       return {
         ok: false,
         status: 401,
@@ -175,19 +203,12 @@ async function handleApiRequest(
       };
     }
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const response = await fetch(`${apiBase}${endpoint}`, {
+    const response = await fetch(`${await getApiBase()}${endpoint}`, {
       method,
-      headers,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (response.status === 401) await forgetSession(token);
 
     const data = await response.json();
     return { ok: response.ok, status: response.status, data };
