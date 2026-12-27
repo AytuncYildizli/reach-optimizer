@@ -31,6 +31,14 @@ For a score above 30, give 1 or 2 changes, the most useful first. In each, quote
 
 Return ONLY JSON: {"slopScore": 0, "changes": [{"quote": "", "do": ""}]}`;
 
+/**
+ * Up to `person` a post reads like a person wrote it, up to `signs` it has some
+ * signs of AI, above that it reads like AI. The prompt names the same numbers.
+ * The panel, the tip and the server's own check all use these limits, so one
+ * score never gets two answers.
+ */
+export const AI_CHECK_LIMITS = { person: 30, signs: 60 } as const;
+
 export function aiCheckPrompt(post: string): string {
   return `Post:\n"""\n${post}\n"""`;
 }
@@ -56,10 +64,10 @@ export function parseAiCheck(answer: string): AiCheck | null {
 
 /** The tip for the panel. A post that reads like a person gets none. */
 export function aiCheckTip({ score, changes }: AiCheck): Suggestion | null {
-  if (score <= 30 || changes.length === 0) return null;
+  if (score <= AI_CHECK_LIMITS.person || changes.length === 0) return null;
   return {
     ruleId: 'server-ai-slop',
-    severity: score > 60 ? 'warning' : 'info',
+    severity: score > AI_CHECK_LIMITS.signs ? 'warning' : 'info',
     title: 'AI check',
     description: changes.map((c) => (c.quote ? `"${c.quote}": ${c.do}` : c.do)).join('\n'),
   };

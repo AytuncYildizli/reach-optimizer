@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
+import { AI_CHECK_LIMITS } from "@reach/shared-types";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
 import { t } from "./i18n";
@@ -677,9 +678,9 @@ interface AISlopBadgeProps {
 }
 
 function getAiSlopVerdict(score: number): { className: string; label: string } {
-  // The same bands as the prompt and the tip. It is about how the post reads, not who wrote it.
-  if (score <= 30) return { className: "natural", label: t('natural') };
-  if (score <= 60) return { className: "moderate", label: "Some signs of AI writing" };
+  // It is about how the post reads, not who wrote it.
+  if (score <= AI_CHECK_LIMITS.person) return { className: "natural", label: t('natural') };
+  if (score <= AI_CHECK_LIMITS.signs) return { className: "moderate", label: "Some signs of AI writing" };
   return { className: "high", label: "Reads like AI" };
 }
 

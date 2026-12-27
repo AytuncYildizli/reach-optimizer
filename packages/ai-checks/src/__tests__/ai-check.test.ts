@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiCheckPrompt, aiCheckTip, parseAiCheck } from '@reach/shared-types';
+import { AI_CHECK_LIMITS, AI_CHECK_SYSTEM, aiCheckPrompt, aiCheckTip, parseAiCheck } from '@reach/shared-types';
 
 describe('AI check answers', () => {
   it('reads the score and the changes, also inside a code block', () => {
@@ -24,6 +24,11 @@ describe('AI check answers', () => {
     expect(aiCheckTip({ score: 80, changes: [] })).toBeNull();
     expect(aiCheckTip({ score: 45, changes })).toMatchObject({ severity: 'info', description: '"Let that sink in": Cut it.' });
     expect(aiCheckTip({ score: 61, changes })?.severity).toBe('warning');
+  });
+
+  it('asks the model to score on the limits the panel uses', () => {
+    const { person, signs } = AI_CHECK_LIMITS;
+    expect(AI_CHECK_SYSTEM).toContain(`0 to ${person} reads like a person, ${person + 1} to ${signs} has some signs, ${signs + 1} to 100 reads like AI`);
   });
 
   it('sends the post as it was written', () => {

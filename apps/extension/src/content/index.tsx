@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { AI_CHECK_SYSTEM, aiCheckPrompt, aiCheckTip, parseAiCheck, type AnalysisResult, type ScoreTier, type TweetInput } from "@reach/shared-types";
+import { AI_CHECK_LIMITS, AI_CHECK_SYSTEM, aiCheckPrompt, aiCheckTip, parseAiCheck, type AnalysisResult, type ScoreTier, type TweetInput } from "@reach/shared-types";
 import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
 import { setupPostTracker } from "./post-tracker";
@@ -146,7 +146,7 @@ function doBYOKSlopDetection(text: string): void {
           const check = parseAiCheck(response.data.text);
           if (check) {
             // Apply slop penalty: high slop = point deduction
-            const slopDelta = check.score > 60 ? -Math.round((check.score - 60) * 0.15) : 0;
+            const slopDelta = check.score > AI_CHECK_LIMITS.signs ? -Math.round((check.score - AI_CHECK_LIMITS.signs) * 0.15) : 0;
             const tip = aiCheckTip(check);
             const merged = mergeServerResult(
               latestClientAnalysis,
