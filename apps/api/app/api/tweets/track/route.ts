@@ -5,6 +5,17 @@ import { parseTrackRequest, readJsonObject } from '@lib/validation';
 
 export const runtime = 'nodejs';
 
+/** Post IDs hold their creation time: milliseconds since this moment, above 22 low bits. */
+const POST_ID_EPOCH_MS = 1_288_834_974_657;
+
+/**
+ * When the post was made. The request can come much later. An ID from the
+ * future would keep the metrics cron on this row for good, so it counts as now.
+ */
+function postTime(xTweetId: string): Date {
+  return new Date(Math.min(Number(BigInt(xTweetId) >> BigInt(22)) + POST_ID_EPOCH_MS, Date.now()));
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
 }
@@ -47,12 +58,7 @@ export async function POST(request: NextRequest) {
     }
 
     const tracked = await prisma.trackedTweet.create({
-      data: {
-        userId,
-        ...parsed.value,
-        // A post ID holds its creation time. The request can come later.
-        postedAt: new Date(Number(BigInt(xTweetId) >> BigInt(22)) + 1288834974657),
-      },
+      data: { userId, ...parsed.value, postedAt: postTime(xTweetId) },
     });
 
     return NextResponse.json({

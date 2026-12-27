@@ -31,8 +31,8 @@ const CLOCK_SKEW_MS = 60_000;
 // Post IDs hold their creation time: milliseconds since this moment, above 22 low bits.
 const POST_ID_EPOCH_MS = 1_288_834_974_657;
 
-/** Drafts that may have been posted, oldest first, by text. */
-const waiting = new Map<string, Draft>();
+/** Drafts that may have been posted, oldest first. */
+let waiting: Draft[] = [];
 const linkedIds = new Set<string>();
 /** When each post was first on this page, by ID. */
 const firstSeen = new Map<string, number>();
@@ -42,33 +42,45 @@ export function setupPostTracker(callback: (post: OwnPost) => void): void {
   onOwnPost = callback;
 }
 
-/** X draws emoji as images and changes spaces, so only letters and digits are compared. */
-function letters(text: string): string {
-  return text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+// X links an address with https, with www, or with neither. Its path ends at a
+// space, or at text in a script that puts no space after an address.
+const LINK =
+  /(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]{1,63}\.)+[a-z]{2,63})(?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?/giu;
+// Emoji that are also letters, digits or marks: "1️⃣", "ℹ️" and the marks after "❤️".
+const EMOJI_PARTS = /[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Variation_Selector}/gu;
+
+/**
+ * The part of a text that a draft and its post share. X draws emoji as images,
+ * changes spaces, drops "https://" and "www.", and cuts long addresses, so what
+ * is left is the letters and digits, with each link as its host.
+ */
+function comparable(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(EMOJI_PARTS, '')
+    .replace(LINK, ' $1 ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+    .toLowerCase();
 }
 
-// With https, with www, or a bare domain with a path.
-const LINK = /(?:https?:\/\/(?:www\.)?|\bwww\.)([^\s/?#]+)|((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?=\/\S)/iu;
-
-function isSameText(draft: string, shownText: string, card: HTMLElement): boolean {
-  const shown = letters(shownText.replace(/https?:\/\/|\bwww\./gi, ''));
-  const link = draft.match(LINK);
-  const start = letters(link ? draft.slice(0, link.index) : draft);
-  if (start.length >= COMPARED_LETTERS) return shown.startsWith(start.slice(0, COMPARED_LETTERS));
-  if (!link) return shown === start;
-  const host = letters(link[1] ?? link[2]!);
-  // X shortens a link after its host, and hides the last one when it shows a card.
-  if (shown.startsWith(start + host)) return true;
-  // A post that is only a link has no text at all, so look for the host in the card.
-  return shown === start && (start !== '' || letters(card.textContent ?? '').includes(host));
+/** Whether a post that shows `shownText`, on a card with `cardText`, is this draft. */
+export function isSameText(draft: string, shownText: string, cardText: string): boolean {
+  const whole = comparable(draft);
+  const shown = comparable(shownText);
+  if (shown === whole) return true;
+  if (whole.length >= COMPARED_LETTERS && shown.startsWith(whole.slice(0, COMPARED_LETTERS))) return true;
+  // X hides a link at the end when it shows a preview of the page.
+  const link = [...draft.matchAll(LINK)].at(-1);
+  if (!link || comparable(draft.slice(link.index + link[0].length))) return false;
+  const host = comparable(link[1]!);
+  // Without any text left, the preview has to name the site.
+  return shown + host === whole && (shown !== '' || comparable(cardText).includes(host));
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
 export function draftLeftComposer(draft: Draft): void {
-  if (letters(draft.text).length < MIN_LETTERS) return;
-  waiting.delete(draft.text);
-  waiting.set(draft.text, draft);
-  if (waiting.size > MAX_WAITING) waiting.delete(waiting.keys().next().value!);
+  if (comparable(draft.text).length < MIN_LETTERS) return;
+  waiting = [...waiting, draft].slice(-MAX_WAITING);
 }
 
 function postedAt(id: string): Date {
@@ -81,21 +93,23 @@ export function postSeen(href: string | null | undefined, text: string, card: HT
   const [, handle, id] = href.match(/^(?:https:\/\/(?:x|twitter)\.com)?\/(\w+)\/status\/(\d+)/) ?? [];
   if (!handle || !id) return;
   if (!firstSeen.has(id)) firstSeen.set(id, Date.now());
-  if (waiting.size === 0 || linkedIds.has(id)) return;
+  if (waiting.length === 0 || linkedIds.has(id)) return;
   // The main menu links to the profile of the account that is signed in.
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
 
   const created = postedAt(id);
-  const matches = [...waiting.values()].filter(
-    (draft) =>
-      firstSeen.get(id)! >= draft.startedAt &&
-      created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
-      isSameText(draft.text, text, card),
-  );
-  const draft = matches.at(-1);
+  // The newest draft from before the post. An older one with the same text is a
+  // post of its own, or an earlier version that no other post can match.
+  const draft = waiting
+    .filter(
+      ({ startedAt, editedAt, text: draftText }) =>
+        firstSeen.get(id)! >= startedAt &&
+        created.getTime() >= editedAt - CLOCK_SKEW_MS &&
+        isSameText(draftText, text, card.textContent ?? ''),
+    )
+    .at(-1);
   if (!draft) return;
-  // Older drafts with the same text were earlier versions of this post.
-  for (const match of matches) waiting.delete(match.text);
+  waiting = waiting.filter((other) => other !== draft);
   linkedIds.add(id);
   onOwnPost?.({ draft, url: `https://x.com/${handle}/status/${id}`, postedAt: created });
 }
