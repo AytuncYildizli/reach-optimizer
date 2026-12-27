@@ -5,6 +5,8 @@
  * goes through this file.
  */
 
+import { postLength } from '@reach/shared-types';
+
 /** Candidate start positions tried before giving up on a reply. */
 const MAX_CANDIDATES = 20;
 
@@ -48,7 +50,7 @@ export function isJsonObject(value: unknown): value is Record<string, unknown> {
 export interface SuggestionLimits {
   /** Shortest suggestion kept, in characters after trimming. */
   minLength?: number;
-  /** Longest suggestion kept, in characters after trimming. */
+  /** Longest suggestion kept, after trimming and as X counts (see `postLength`). */
   maxLength?: number;
   /** Suggestions returned at most. */
   maxItems?: number;
@@ -74,7 +76,7 @@ export function parseSuggestions(
     if (suggestions.length >= maxItems) break;
     if (typeof item !== 'string') continue;
     const text = item.trim();
-    if (text.length < minLength || text.length > maxLength) continue;
+    if (text.length < minLength || postLength(text) > maxLength) continue;
     suggestions.push(text);
   }
   return suggestions;
