@@ -11,6 +11,8 @@ export interface Draft {
   text: string;
   score: number;
   predictedReach: number;
+  /** An answer to a post, also to one of the author's own. */
+  isReply: boolean;
   /** When the empty composer got its first text, and the last edit (ms). */
   startedAt: number;
   editedAt: number;
@@ -23,16 +25,17 @@ export interface OwnPost {
 }
 
 const MAX_WAITING = 20;
-const MIN_LETTERS = 5;
-// X cuts long posts in the timeline, so only the start is compared.
-const COMPARED_LETTERS = 100;
+// Deleting a draft letter by letter leaves one letter, which is no post.
+const MIN_LETTERS = 2;
+// X cuts posts in the timeline, but never this short.
+const MIN_CUT_LETTERS = 100;
 // The post time comes from X's clock and the draft time from this computer's.
-const CLOCK_SKEW_MS = 60_000;
+const CLOCK_SKEW_MS = 5 * 60_000;
 // Post IDs hold their creation time: milliseconds since this moment, above 22 low bits.
 const POST_ID_EPOCH_MS = 1_288_834_974_657;
 
-/** Drafts that may have been posted, oldest first. */
-let waiting: Draft[] = [];
+/** Drafts that may have been posted, oldest first, and when they left the composer. */
+let waiting: Array<{ draft: Draft; leftAt: number }> = [];
 const linkedIds = new Set<string>();
 /** When each post was first on this page, by ID. */
 const firstSeen = new Map<string, number>();
@@ -42,10 +45,11 @@ export function setupPostTracker(callback: (post: OwnPost) => void): void {
   onOwnPost = callback;
 }
 
+const SCHEME = /https?:\/\//gi;
 // X links an address with https, with www, or with neither. Its path ends at a
 // space, or at text in a script that puts no space after an address.
 const LINK =
-  /(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]{1,63}\.)+[a-z]{2,63})(?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?/giu;
+  /(?:www\.)?((?:[a-z0-9_-]{1,63}\.)+[a-z]{2,63})(?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?/giu;
 // Emoji that are also letters, digits or marks: "1️⃣", "ℹ️" and the marks after "❤️".
 const EMOJI_PARTS = /[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Variation_Selector}/gu;
 
@@ -58,29 +62,47 @@ function comparable(text: string): string {
   return text
     .normalize('NFC')
     .replace(EMOJI_PARTS, '')
+    .replace(SCHEME, ' ')
     .replace(LINK, ' $1 ')
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
     .toLowerCase();
 }
 
-/** Whether a post that shows `shownText`, on a card with `cardText`, is this draft. */
-export function isSameText(draft: string, shownText: string, cardText: string): boolean {
+/**
+ * The text of what a card shows below a post in place of a link at its end: a
+ * preview of the page, or the post that the link leads to. Undefined without one.
+ */
+function shownInstead(card: HTMLElement, host: string): string | undefined {
+  const isPost = /^(?:x|twitter)\.com$/i.test(host);
+  const parts = [...card.querySelectorAll(isPost ? 'article, div[role="link"]' : 'a[href^="https://t.co/"]')]
+    // The links in the text itself are inside the element that names its language.
+    .filter((part) => !part.closest('div[lang]'));
+  return parts.length > 0 ? parts.map((part) => part.textContent).join(' ') : undefined;
+}
+
+/** Whether the post that `card` shows with `shownText` is this draft. */
+export function isSameText(draft: string, shownText: string, card: HTMLElement): boolean {
   const whole = comparable(draft);
   const shown = comparable(shownText);
   if (shown === whole) return true;
-  if (whole.length >= COMPARED_LETTERS && shown.startsWith(whole.slice(0, COMPARED_LETTERS))) return true;
-  // X hides a link at the end when it shows a preview of the page.
-  const link = [...draft.matchAll(LINK)].at(-1);
-  if (!link || comparable(draft.slice(link.index + link[0].length))) return false;
+  if (shown.length >= MIN_CUT_LETTERS && whole.startsWith(shown)) return true;
+
+  const plain = draft.replace(SCHEME, ' ');
+  const link = [...plain.matchAll(LINK)].at(-1);
+  if (!link || comparable(plain.slice(link.index + link[0].length))) return false;
   const host = comparable(link[1]!);
-  // Without any text left, the preview has to name the site.
-  return shown + host === whole && (shown !== '' || comparable(cardText).includes(host));
+  if (shown + host !== whole) return false;
+  // Never take a post without the link for this draft: the author may have
+  // thrown the draft away because of that link.
+  const instead = shownInstead(card, link[1]!);
+  // Without any text left, the preview also has to name the site.
+  return instead !== undefined && (shown !== '' || comparable(instead).includes(host));
 }
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
 export function draftLeftComposer(draft: Draft): void {
   if (comparable(draft.text).length < MIN_LETTERS) return;
-  waiting = [...waiting, draft].slice(-MAX_WAITING);
+  waiting = [...waiting, { draft, leftAt: Date.now() }].slice(-MAX_WAITING);
 }
 
 function postedAt(id: string): Date {
@@ -98,18 +120,19 @@ export function postSeen(href: string | null | undefined, text: string, card: HT
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
 
   const created = postedAt(id);
-  // The newest draft from before the post. An older one with the same text is a
-  // post of its own, or an earlier version that no other post can match.
-  const draft = waiting
+  const distance = (leftAt: number) => Math.abs(created.getTime() - leftAt);
+  // A post is made when its draft leaves the composer, so of several drafts with
+  // the same text the one that left closest to that moment is the post.
+  const [match] = waiting
     .filter(
-      ({ startedAt, editedAt, text: draftText }) =>
-        firstSeen.get(id)! >= startedAt &&
-        created.getTime() >= editedAt - CLOCK_SKEW_MS &&
-        isSameText(draftText, text, card.textContent ?? ''),
+      ({ draft }) =>
+        firstSeen.get(id)! >= draft.startedAt &&
+        created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
+        isSameText(draft.text, text, card),
     )
-    .at(-1);
-  if (!draft) return;
-  waiting = waiting.filter((other) => other !== draft);
+    .sort((a, b) => distance(a.leftAt) - distance(b.leftAt));
+  if (!match) return;
+  waiting = waiting.filter((other) => other !== match);
   linkedIds.add(id);
-  onOwnPost?.({ draft, url: `https://x.com/${handle}/status/${id}`, postedAt: created });
+  onOwnPost?.({ draft: match.draft, url: `https://x.com/${handle}/status/${id}`, postedAt: created });
 }

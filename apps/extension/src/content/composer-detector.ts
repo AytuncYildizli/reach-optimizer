@@ -39,6 +39,15 @@ export function composerScope(editor: HTMLElement): HTMLElement {
   return editor;
 }
 
+/** Whether this editor answers a post: it is on that post's page, or in a dialog that shows the post above it. */
+export function isReplyEditor(editor: HTMLElement): boolean {
+  const dialog = editor.closest(DIALOG);
+  if (!dialog) return /^\/\w+\/status\/\d/.test(location.pathname);
+  return Array.from(dialog.querySelectorAll('article')).some(
+    post => !!(post.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING),
+  );
+}
+
 function findComposer(current: HTMLElement | null): HTMLElement | null {
   const editors = Array.from(document.querySelectorAll<HTMLElement>(COMPOSER_SELECTORS))
     .filter(el => {
@@ -118,7 +127,11 @@ export class ComposerDetector {
     }
 
     // Clear any pending analysis of the previous draft before the next debounce.
-    if (this.currentComposer) {
+    const previous = this.currentComposer;
+    if (previous) {
+      // A dialog only covers the text box behind it. That draft is still there.
+      const dialog = composer?.closest(DIALOG);
+      if (dialog && !dialog.contains(previous) && previous.isConnected && readText(previous)) this.live = '';
       this.detachComposer();
       this.reportCleared(composer);
     }

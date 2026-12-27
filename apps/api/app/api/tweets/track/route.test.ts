@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const db = vi.hoisted(() => ({ findUnique: vi.fn(), create: vi.fn() }));
+const db = vi.hoisted(() => ({ findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() }));
 vi.mock('@lib/db', () => ({
-  prisma: { user: { findUnique: db.findUnique }, trackedTweet: { create: db.create } },
+  prisma: { user: { findUnique: db.findUnique }, trackedTweet: { findFirst: db.findFirst, create: db.create } },
 }));
 vi.mock('@lib/auth', () => ({ verifyToken: async () => ({ userId: 'user-1' }) }));
 
@@ -26,6 +26,7 @@ const idAt = (ms: number) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 describe('POST /api/tweets/track', () => {
   beforeEach(() => {
     db.findUnique.mockReset().mockResolvedValue({ xUsername: 'Ada_L' });
+    db.findFirst.mockReset().mockResolvedValue(null);
     db.create.mockReset().mockImplementation(async ({ data }: { data: object }) => ({ id: 'row-1', ...data }));
   });
 
@@ -40,10 +41,21 @@ describe('POST /api/tweets/track', () => {
     });
   });
 
+  it('keeps one row for a post that two tabs report', async () => {
+    db.findFirst.mockResolvedValue({ id: 'row-0', tweetUrl: 'https://x.com/Ada_L/status/1', reachScore: 60 });
+
+    const { status, body } = await track(`https://x.com/Ada_L/status/${idAt(Date.now())}`);
+
+    expect([status, body.data.id]).toEqual([200, 'row-0']);
+    expect(db.create).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['a post by another account', `https://x.com/grace/status/${idAt(Date.now())}`],
     ['a post link without a handle', `https://x.com/i/web/status/${idAt(Date.now())}`],
     ['a page that is not a post', 'https://x.com/home'],
+    ['an address that only looks like a post', `https://x.com/Ada_L/lists/status/${idAt(Date.now())}`],
+    ['an ID with something else in it', `https://x.com/Ada_L/status/${idAt(Date.now())}x`],
   ])('rejects %s', async (_name, url) => {
     const { status } = await track(url);
 
