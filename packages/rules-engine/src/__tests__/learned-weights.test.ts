@@ -69,4 +69,18 @@ describe('learned weight adjustments', () => {
     engine.setAdjustments(null);
     expect(engine.evaluate(input).score).toBe(base.score);
   });
+
+  it('drops the warning of a penalty that a learned weight cancels', () => {
+    const repetitive: TweetInput = { ...input, text: 'This is my 9th post today about our billing rewrite' };
+    const plain = new ScoreEngine().evaluate(repetitive);
+    expect(plain.signalScores.mute_author.score).toBeLessThan(0);
+    expect(plain.suggestions).toContainEqual(
+      expect.objectContaining({ ruleId: 'signal:mute_author', severity: 'warning' }),
+    );
+
+    const learned = new ScoreEngine({ 'signal:mute_author': MAX_LEARNED_ADJUSTMENT }).evaluate(repetitive);
+    expect(learned.signalScores.mute_author.score).toBe(0);
+    expect(learned.signalScores.mute_author.suggestion).toBeUndefined();
+    expect(learned.suggestions.map((s) => s.ruleId)).not.toContain('signal:mute_author');
+  });
 });

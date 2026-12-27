@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@lib/db';
 import { verifyToken } from '@lib/auth';
+import { POSTING_ACTIVITY_MAX, scorePostingActivity } from '@lib/posting-activity';
 import type { AccountHealth, AccountHealthFactor, AccountHealthResponse, ErrorResponse, ReachModelSnapshot } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
@@ -262,32 +263,10 @@ function calculateAccountHealth(
   // 4. Posting Activity (max 15)
   // Research: 2-5 tweets/day optimal, diminishing returns after 5
   const tweetsPerDay = accountAgeDays > 0 ? profile.tweetCount / accountAgeDays : 0;
-  let activityScore: number;
-  let activityStatus: AccountHealthFactor['status'];
-  let activityTip: string | undefined;
-
-  if (tweetsPerDay >= 2 && tweetsPerDay <= 5) {
-    activityScore = 15; activityStatus = 'great';
-  } else if (tweetsPerDay >= 1 && tweetsPerDay < 2) {
-    activityScore = 10; activityStatus = 'good';
-    activityTip = 'Posting 2-5x per day is optimal for the algorithm';
-  } else if (tweetsPerDay >= 0.3) {
-    activityScore = 5; activityStatus = 'warning';
-    activityTip = 'Post more frequently — the algorithm rewards consistent daily activity';
-  } else if (tweetsPerDay > 5) {
-    activityScore = 8; activityStatus = 'warning';
-    activityTip = 'High posting frequency — diminishing returns after 5 tweets/day';
-  } else {
-    activityScore = 0; activityStatus = 'critical';
-    activityTip = 'Very low activity — the algorithm needs regular posting to build your distribution';
-  }
-
   factors.push({
     name: 'Posting Activity',
-    score: activityScore,
-    maxScore: 15,
-    status: activityStatus,
-    tip: activityTip,
+    maxScore: POSTING_ACTIVITY_MAX,
+    ...scorePostingActivity(tweetsPerDay),
   });
 
   // 5. Engagement Rate (max 20)

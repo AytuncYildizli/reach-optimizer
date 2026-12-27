@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { LOCALES } from '../content/i18n';
+import { formatNumber, metricLabels, type TrackedTweet } from './tracked-tweets';
 
 const DEFAULT_API_BASE = 'https://reach-optimizer.vercel.app';
 
@@ -7,20 +8,6 @@ interface UserInfo {
   xUsername: string;
   xDisplayName: string;
   xProfileImage: string;
-}
-
-interface TrackedTweet {
-  id: string;
-  content: string;
-  reachScore: number;
-  tweetUrl?: string;
-  metrics?: {
-    views?: number;
-    likes?: number;
-    replies?: number;
-    retweets?: number;
-  };
-  createdAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +110,7 @@ function MyTweets() {
         const truncated = tweet.content.length > 50
           ? tweet.content.slice(0, 50) + '...'
           : tweet.content;
-        const hasMetrics = tweet.metrics && (
-          tweet.metrics.views !== undefined ||
-          tweet.metrics.likes !== undefined ||
-          tweet.metrics.replies !== undefined
-        );
+        const labels = metricLabels(tweet);
 
         return (
           <div
@@ -141,23 +124,13 @@ function MyTweets() {
               <span style={scoreBadgeStyle(tweet.reachScore)}>{tweet.reachScore}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12, color: '#333', lineHeight: 1.4 }}>{truncated}</div>
-                {hasMetrics ? (
+                {labels.length > 0 ? (
                   <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                    {tweet.metrics!.views !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.views!)} views
+                    {labels.map((label) => (
+                      <span key={label} style={{ fontSize: 10, color: '#666' }}>
+                        {label}
                       </span>
-                    )}
-                    {tweet.metrics!.likes !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.likes!)} likes
-                      </span>
-                    )}
-                    {tweet.metrics!.replies !== undefined && (
-                      <span style={{ fontSize: 10, color: '#666' }}>
-                        {formatNumber(tweet.metrics!.replies!)} replies
-                      </span>
-                    )}
+                    ))}
                   </div>
                 ) : (
                   <div style={{ fontSize: 10, color: '#999', marginTop: 4, fontStyle: 'italic' }}>
@@ -194,12 +167,6 @@ function MyTweets() {
       </a>
     </div>
   );
-}
-
-function formatNumber(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
-  return String(n);
 }
 
 // ---------------------------------------------------------------------------

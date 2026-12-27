@@ -190,7 +190,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
       <button
         className="reachos-btn primary"
         onClick={handleOptimize}
-        disabled={loading || !text || text.length < 10}
+        disabled={loading || text.trim().length < 10}
       >
         {loading ? t('writing') : results.length > 0 || alreadyGood ? t('rewriteAgain') : t('rewrite')}
       </button>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { prisma } from '@lib/db';
+import { parseTrackRequest, readJsonObject } from '@lib/validation';
 
 export const runtime = 'nodejs';
 
@@ -9,32 +10,10 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
-  // 1. Parse and validate body
-  let body: { tweetUrl?: string; content?: string; reachScore?: number; predictedReach?: number; optimized?: boolean };
-  try {
-    body = await request.json();
-  } catch {
+  const parsed = parseTrackRequest(await readJsonObject(request));
+  if (!parsed.ok) {
     return NextResponse.json(
-      { success: false, error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-
-  if (!body.tweetUrl || typeof body.tweetUrl !== 'string') {
-    return NextResponse.json(
-      { success: false, error: 'tweetUrl is required', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-  if (!body.content || typeof body.content !== 'string') {
-    return NextResponse.json(
-      { success: false, error: 'content is required', code: 'VALIDATION_ERROR' },
-      { status: 400 },
-    );
-  }
-  if (body.reachScore == null || typeof body.reachScore !== 'number') {
-    return NextResponse.json(
-      { success: false, error: 'reachScore is required and must be a number', code: 'VALIDATION_ERROR' },
+      { success: false, error: parsed.error, code: 'VALIDATION_ERROR' },
       { status: 400 },
     );
   }
@@ -48,22 +27,9 @@ export async function POST(request: NextRequest) {
   const rateLimited = applyRateLimit(request, userId);
   if (rateLimited) return rateLimited;
 
-  // 4. Extract x_tweet_id from URL
-  const tweetIdMatch = body.tweetUrl.match(/status\/(\d+)/);
-  const xTweetId = tweetIdMatch ? tweetIdMatch[1] : null;
-
-  // 5. Save to DB
   try {
     const tracked = await prisma.trackedTweet.create({
-      data: {
-        userId,
-        tweetUrl: body.tweetUrl,
-        xTweetId,
-        content: body.content,
-        reachScore: body.reachScore,
-        predictedReach: body.predictedReach ?? null,
-        optimized: body.optimized ?? true,
-      },
+      data: { userId, ...parsed.value },
     });
 
     return NextResponse.json({

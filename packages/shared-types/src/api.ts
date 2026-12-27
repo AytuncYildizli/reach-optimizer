@@ -144,6 +144,8 @@ export interface TrendingResponse {
     woeid: number;
     /** Seconds until cache expires */
     cacheExpiresIn: number;
+    /** True when the trends source could not be reached: `trends` is the last list fetched, or empty */
+    stale: boolean;
   };
 }
 

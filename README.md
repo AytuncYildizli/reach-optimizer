@@ -322,7 +322,7 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 124 tests
+│   │   └── src/__tests__/      # 146 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
@@ -351,12 +351,12 @@ reach-optimizer/
 
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
-| `/api/tweets/track` | POST | Optional | Save posted tweet + predicted reach |
+| `/api/tweets/track` | POST | JWT | Save posted tweet + predicted reach |
 | `/api/tweets/metrics` | GET | JWT | Real engagement metrics for tracked tweets |
 | `/api/account-health` | GET | JWT | 5-factor account health + reach multiplier |
 | `/api/timing` | GET/POST | No | Optimal posting time windows by timezone |
-| `/api/trending` | GET | No | Currently trending topics on X |
-| `/api/weights` | GET | Optional | Personalized weight adjustments |
+| `/api/trending` | GET | JWT | Currently trending topics on X |
+| `/api/weights` | GET | JWT | Personalized weight adjustments |
 | `/api/calibration/report` | GET | JWT | Score vs outcome correlation report |
 
 ### Auth
@@ -369,11 +369,15 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# Package tests (104 passing: 91 rules-engine + 13 ai-checks)
+# All tests (304 passing: 146 rules-engine, 41 ai-checks, 98 api, 19 extension)
 pnpm test
 
-# Rules engine only (124 tests)
+# Rules engine only (146 tests)
 pnpm --filter @reach/rules-engine test
+
+# API request parsing and scoring helpers, extension helpers
+pnpm --filter @reach/api test
+pnpm --filter @reach/extension test
 
 # Time-ordered backtest against one or more posts files
 pnpm --filter @reach/rules-engine backtest -- posts.json --timezone Europe/Istanbul
