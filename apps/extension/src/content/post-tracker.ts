@@ -28,10 +28,11 @@ export interface OwnPost {
 const MAX_WAITING = 20;
 // Deleting a draft letter by letter leaves one letter, which is no post.
 const MIN_LETTERS = 2;
-// X cuts posts in the timeline, but never this short.
-const MIN_CUT_LETTERS = 100;
 // The post time comes from X's clock and the draft time from this computer's.
 const CLOCK_SKEW_MS = 5 * 60_000;
+// A post is made when its draft leaves the composer, or later while a video
+// uploads. One that is scheduled for another time is not linked.
+const MAX_DELAY_MS = 15 * 60_000;
 // Post IDs hold their creation time: milliseconds since this moment, above 22 low bits.
 const POST_ID_EPOCH_MS = 1_288_834_974_657;
 
@@ -50,7 +51,7 @@ const SCHEME = /https?:\/\//gi;
 // X links an address with https, with www, or with neither. Its path ends at a
 // space, or at text in a script that puts no space after an address.
 const LINK =
-  /(?:www\.)?((?:[a-z0-9_-]{1,63}\.)+[a-z]{2,63})(?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?/giu;
+  /(?:www\.)?((?:[a-z0-9_-]{1,63}\.){1,10}[a-z]{2,63})((?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?)/giu;
 // Emoji that are also letters, digits or marks: "1️⃣", "ℹ️" and the marks after "❤️".
 const EMOJI_PARTS = /[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Variation_Selector}/gu;
 
@@ -81,20 +82,41 @@ function shownInstead(card: HTMLElement, host: string): string | undefined {
   return parts.length > 0 ? parts.map((part) => part.textContent).join(' ') : undefined;
 }
 
-/** Whether the post that `card` shows with `shownText` is this draft. */
+/** The addresses in a text, without "https://", "www." and a slash at the end. */
+function addresses(text: string): string[] {
+  return [...text.replace(SCHEME, ' ').matchAll(LINK)].map(([, host, path]) => (host! + path!).toLowerCase().replace(/\/$/, ''));
+}
+
+/** Whether the addresses that a post shows are the ones in the draft. X cuts a long one and ends it with "…". */
+function sameAddresses(draft: string, shownText: string, isCut: boolean): boolean {
+  const typed = addresses(draft);
+  return addresses(shownText).every((shown, i, all) => {
+    const [start, rest] = shown.split('…');
+    const isWhole = rest === undefined && !(isCut && i === all.length - 1);
+    return isWhole ? typed[i] === shown : !!typed[i]?.startsWith(start!);
+  });
+}
+
+/**
+ * Whether the post that `card` shows with `shownText` is this draft.
+ *
+ * When in doubt it is not: the author may have thrown the draft away, and the
+ * text of a linked draft goes to the server.
+ */
 export function isSameText(draft: string, shownText: string, card: HTMLElement): boolean {
   const whole = comparable(draft);
   const shown = comparable(shownText);
-  if (shown === whole) return true;
-  if (shown.length >= MIN_CUT_LETTERS && whole.startsWith(shown)) return true;
+  // X cuts a long post in the timeline and adds a button.
+  const isCut = card.querySelector('div[lang] button, [data-testid="tweet-text-show-more-link"]') !== null;
+  if (!sameAddresses(draft, shownText, isCut)) return false;
+  if (shown === whole || (isCut && shown !== '' && whole.startsWith(shown))) return true;
 
+  // X hides a link at the end when it shows the page or the post it leads to.
   const plain = draft.replace(SCHEME, ' ');
   const link = [...plain.matchAll(LINK)].at(-1);
   if (!link || comparable(plain.slice(link.index + link[0].length))) return false;
   const host = comparable(link[1]!);
   if (shown + host !== whole) return false;
-  // Never take a post without the link for this draft: the author may have
-  // thrown the draft away because of that link.
   const instead = shownInstead(card, link[1]!);
   // Without any text left, the preview also has to name the site.
   return instead !== undefined && (shown !== '' || comparable(instead).includes(host));
@@ -122,13 +144,14 @@ export function postSeen(href: string | null | undefined, text: string, card: HT
 
   const created = postedAt(id);
   const distance = (leftAt: number) => Math.abs(created.getTime() - leftAt);
-  // A post is made when its draft leaves the composer, so of several drafts with
-  // the same text the one that left closest to that moment is the post.
+  // Of several drafts with the same text, the one that left the composer
+  // closest to the time of the post.
   const [match] = waiting
     .filter(
-      ({ draft }) =>
+      ({ draft, leftAt }) =>
         firstSeen.get(id)! >= draft.startedAt &&
         created.getTime() >= draft.editedAt - CLOCK_SKEW_MS &&
+        created.getTime() <= leftAt + MAX_DELAY_MS &&
         isSameText(draft.text, text, card),
     )
     .sort((a, b) => distance(a.leftAt) - distance(b.leftAt));
