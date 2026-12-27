@@ -209,11 +209,14 @@
   await settle();
   check(own.length === 1 && own[0].draft.score === 72, 'the newest draft wins and a post counts once');
   draftLeftComposer(draft('https://www.example.org/report Full numbers are available here'));
-  draftLeftComposer(draft('The whole story is here https://example.net/story'));
+  draftLeftComposer(draft('The whole story is here https://example.com/story'));
   newPost('/example/status/' + idAt(now + 8000), 'example.org/report Full numbers are available here');
   newPost('/example/status/' + idAt(now + 8500), 'The whole story is here');
   await settle();
   check(own.length === 2, 'match a post that starts with a link, and never a post without the link');
+  newPost('/example/status/' + idAt(now + 8700), 'The whole story is here', preview.replace('example.com', 'example.net'));
+  await settle();
+  check(own.length === 2, 'a preview of another site does not claim the draft');
   newPost('/example/status/' + idAt(now + 9000), 'The whole story is here', preview);
   await settle();
   check(own.length === 3, 'match a post whose link became a preview');
