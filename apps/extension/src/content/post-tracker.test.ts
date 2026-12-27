@@ -219,6 +219,7 @@ describe('isSameText', () => {
     ['another page of the same site', 'Read https://example.com/private?token=1 today', 'Read example.com/public today'],
     ['the home page of the same site', 'Read https://example.com/private today', 'Read example.com today'],
     ['a page whose address differs in case only', 'Read https://example.com/Report today', 'Read example.com/report today'],
+    ['a query value without its slash', 'Open https://example.com/open?id=abc/ now', 'Open example.com/open?id=abc now'],
     ['another page behind a cut link', 'Read https://example.com/private/report today', 'Read example.com/public/rep… today'],
     ['a shorter post that is not cut', LONG, LONG.slice(0, 275)],
     ['another word after a dot', 'Node.js is dead', 'Node.js is great'],
