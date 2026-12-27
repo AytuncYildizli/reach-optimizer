@@ -4,7 +4,7 @@ import { env } from '@lib/env';
 import { optimizeDraft, roundLimit } from '@lib/optimize';
 import { draftText, mediaType, readJsonObject } from '@lib/validation';
 import { ScoreEngine } from '@reach/rules-engine';
-import { detectLanguage, getLanguageInstruction, parseSuggestions } from '@reach/ai-checks';
+import { SAME_LANGUAGE, parseSuggestions } from '@reach/ai-checks';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // Allow up to 60s for multiple rounds
@@ -52,8 +52,7 @@ export async function POST(request: NextRequest) {
     originalText,
     maxRounds: roundLimit(body.maxRounds),
     score: (text) => engine.evaluate({ text, ...composer }).score,
-    // The original draft goes along with each seed for language detection.
-    generate: (seedText, round) => generateVariations(apiKey, seedText, round, originalText),
+    generate: (seedText, round) => generateVariations(apiKey, seedText, round),
   });
 
   // No rewrite at all means the model calls failed or returned nothing usable.
@@ -66,9 +65,9 @@ export async function POST(request: NextRequest) {
 }
 
 /** Up to three rewrites of `seedText`. A failed or unreadable model call yields none. */
-async function generateVariations(apiKey: string, seedText: string, round: number, originalText: string): Promise<string[]> {
+async function generateVariations(apiKey: string, seedText: string, round: number): Promise<string[]> {
   try {
-    const response = await requestVariations(apiKey, seedText, round, originalText);
+    const response = await requestVariations(apiKey, seedText, round);
     if (!response.ok) return [];
     const data = await response.json();
     return parseSuggestions(data.content?.[0]?.text, { minLength: 11, maxLength: 280 });
@@ -78,10 +77,7 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
   }
 }
 
-function requestVariations(apiKey: string, seedText: string, round: number, originalText: string): Promise<Response> {
-  const lang = detectLanguage(originalText);
-  const langInstruction = getLanguageInstruction(lang);
-
+function requestVariations(apiKey: string, seedText: string, round: number): Promise<Response> {
   const strategies = round === 1
     ? 'Version 1: Reorder to lead with the strongest existing claim. Version 2: Start with a question the tweet answers. Version 3: Make the hook more provocative while keeping the same framing.'
     : 'Rearrange the existing content more aggressively. Try different sentence structures. Each version should try a DIFFERENT arrangement of the SAME content.';
@@ -102,7 +98,7 @@ function requestVariations(apiKey: string, seedText: string, round: number, orig
       temperature,
       system: `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
 
-${langInstruction}
+${SAME_LANGUAGE}
 
 WINNING PROFILE (from 200-experiment autoresearch optimization):
 - Tone: provocative and bold (0.77), NOT casual
@@ -125,7 +121,7 @@ Return ONLY valid JSON.`,
         content: `Round ${round}. Rewrite this tweet 3 ways in the SAME LANGUAGE as the original.
 
 ABSOLUTE RULES:
-1. Write in ${lang === 'tr' ? 'TURKISH' : 'ENGLISH'} — same language as the original
+1. SAME LANGUAGE as the original
 2. PRESERVE the original message, analogies, metaphors, and framing
 3. NEVER invent new facts, numbers, statistics, or claims
 4. NEVER replace the original's metaphor with a different one

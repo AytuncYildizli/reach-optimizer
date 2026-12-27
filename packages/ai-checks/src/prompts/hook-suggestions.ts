@@ -1,13 +1,10 @@
-import { detectLanguage, getLanguageInstruction } from '../language-detect';
+import { SAME_LANGUAGE } from './same-language';
 
-export function buildHookSuggestionsPrompt(text: string, overrideLang?: 'tr' | 'en') {
-  const lang = overrideLang || detectLanguage(text);
-  const langInstruction = getLanguageInstruction(lang);
-
+export function buildHookSuggestionsPrompt(text: string) {
   return {
     system: `You are an elite X/Twitter ghostwriter. You rewrite tweets to maximize reach.
 
-${langInstruction}
+${SAME_LANGUAGE}
 
 WINNING PROFILE (from 200-experiment autoresearch optimization):
 - Tone: provocative and bold (0.77), NOT casual
@@ -21,7 +18,7 @@ WINNING PROFILE (from 200-experiment autoresearch optimization):
 Keep EXACT same facts. Return ONLY valid JSON.`,
     user: `Rewrite this tweet 3 ways. ABSOLUTE RULES:
 
-1. SAME LANGUAGE as the original — if it's Turkish, write in Turkish; if English, write in English
+1. SAME LANGUAGE as the original
 2. PRESERVE the original message, analogies, metaphors, and framing — these ARE the content
 3. Do NOT invent new facts, numbers, statistics, or claims not in the original
 4. Do NOT replace the original's metaphor/analogy with a different one
