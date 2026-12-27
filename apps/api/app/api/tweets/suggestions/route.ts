@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { prisma } from '@lib/db';
 import { env } from '@lib/env';
+import { extractJson } from '@reach/ai-checks';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -79,27 +80,27 @@ Return ONLY a JSON array with this exact format, no other text:
     }
 
     const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '';
-
-    // Parse JSON from response (handle markdown code blocks)
-    let jsonStr = raw.trim();
-    const codeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (codeBlockMatch) {
-      jsonStr = codeBlockMatch[1].trim();
-    }
-
-    const suggestions = JSON.parse(jsonStr);
+    const parsed = extractJson(data.content?.[0]?.text, isIdeaList);
+    if (!isIdeaList(parsed)) throw new Error('Model reply held no suggestions');
+    const suggestions = parsed.filter(hasText);
 
     return NextResponse.json({ success: true, suggestions });
   } catch (error) {
+    // The upstream error body stays in the server log, not in the response.
     console.error('[Suggestions] AI generation failed:', error);
     return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to generate suggestions: ' + (error instanceof Error ? error.message : String(error)),
-        code: 'INTERNAL_ERROR',
-      },
+      { success: false, error: 'Failed to generate suggestions', code: 'INTERNAL_ERROR' },
       { status: 500 },
     );
   }
+}
+
+/** The list the prompt asks for: at least one entry with tweet text. */
+function isIdeaList(value: unknown): value is unknown[] {
+  return Array.isArray(value) && value.some(hasText);
+}
+
+function hasText(item: unknown): item is { text: string } {
+  const text = (item as { text?: unknown } | null)?.text;
+  return typeof text === 'string' && text.trim().length > 0;
 }

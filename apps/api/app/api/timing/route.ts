@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { TimingRequest, TimingResponse, TimingWindow, ErrorResponse } from '@reach/shared-types';
+import { readJsonObject } from '@lib/validation';
+import type { TimingResponse, TimingWindow, ErrorResponse } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
 
@@ -267,16 +268,33 @@ export async function OPTIONS() {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const timezone = searchParams.get('timezone') ?? 'UTC';
+  return timingResponse(searchParams.get('timezone') ?? 'UTC');
+}
 
-  // Validate timezone
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: timezone });
-  } catch {
+export async function POST(request: NextRequest) {
+  const body = await readJsonObject(request);
+  if (!body) {
     return NextResponse.json(
       {
         success: false,
-        error: `Invalid timezone: ${timezone}`,
+        error: 'Invalid JSON body',
+        code: 'VALIDATION_ERROR',
+      } satisfies ErrorResponse,
+      { status: 400 },
+    );
+  }
+
+  return timingResponse(body.timezone ?? 'UTC');
+}
+
+/** The posting windows for an IANA timezone name, or a 400 when `timezone` is not one. */
+function timingResponse(timezone: unknown): NextResponse {
+  if (!isTimezone(timezone)) {
+    return NextResponse.json(
+      {
+        success: false,
+        // Only text is echoed back: turning any other JSON value into text can throw.
+        error: typeof timezone === 'string' ? `Invalid timezone: ${timezone}` : 'Invalid timezone',
         code: 'VALIDATION_ERROR',
       } satisfies ErrorResponse,
       { status: 400 },
@@ -288,37 +306,12 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ success: true, data } satisfies TimingResponse);
 }
 
-export async function POST(request: NextRequest) {
-  let body: TimingRequest;
+function isTimezone(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
   try {
-    body = await request.json();
+    Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
   } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Invalid JSON body',
-        code: 'VALIDATION_ERROR',
-      } satisfies ErrorResponse,
-      { status: 400 },
-    );
+    return false;
   }
-
-  const timezone = body.timezone ?? 'UTC';
-
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: timezone });
-  } catch {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `Invalid timezone: ${timezone}`,
-        code: 'VALIDATION_ERROR',
-      } satisfies ErrorResponse,
-      { status: 400 },
-    );
-  }
-
-  const data = buildTimingData(timezone);
-
-  return NextResponse.json({ success: true, data } satisfies TimingResponse);
 }

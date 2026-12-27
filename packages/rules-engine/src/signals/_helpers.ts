@@ -83,7 +83,19 @@ export function buildSignalScore(ctx: PostContext, opts: ScoreOpts): SignalScore
 // Reusable predicate helpers --------------------------------------------------
 
 export const URL_REGEX = /https?:\/\/\S+/i;
-export const QUESTION_REGEX = /\?[\s)\]]*$/;
+// The last question mark may be followed by "!", a closing quote or bracket,
+// and emoji ("Which one? 👇", "Hangisi? 🇹🇷"), but not by more words. The
+// ranges are the parts of an emoji sequence: joiner, variation selector, skin
+// tones, flag letters and flag tags. One class with no "?" in it, so a long
+// run of "?" cannot make the pattern backtrack.
+const CLOSING_QUESTION =
+  /\?[\s!)\]"'”»\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u{1f1e6}-\u{1f1ff}\u{e0020}-\u{e007f}]*$/u;
+
+/** True when the post ends on a question. A link after the question does not count as more text. */
+export function endsWithQuestion(text: string): boolean {
+  // The link pattern takes a "?" typed right after a link with it, so the post is read both ways.
+  return CLOSING_QUESTION.test(text.trim()) || CLOSING_QUESTION.test(stripUrls(text).trim());
+}
 export const SECOND_PERSON_REGEX = /\b(you|your|you're|yourself)\b/i;
 export const FIRST_PERSON_REGEX = /\bI(?:'m|'ve| )/;
 export const NUMBER_REGEX = /\$[\d,]+|\d+%|\b\d{2,}\b/;
@@ -227,8 +239,12 @@ export function hasAiSlopWords(text: string): boolean {
   return containsAny(text, AI_SLOP_WORDS);
 }
 
+// A stretched word ("sooooooo") or a run of shouting: "!" and "?" in their
+// ASCII, full-width and emoji forms, or a currency sign. Runs of digits,
+// spaces, dots, divider characters and other emoji do not count: "$10000000",
+// indented code, "-----------", "✅✅✅✅✅✅✅".
 export function repeatedCharsSpam(text: string): boolean {
-  return /(.)\1{6,}/.test(text);
+  return /([\p{L}\p{Sc}!?！？‼⁉❗❓❕❔])\1{6,}/u.test(text);
 }
 
 export function repeatedWordsSpam(text: string): boolean {
@@ -248,9 +264,11 @@ export function adHominem(text: string): boolean {
 }
 
 export function selfPromoRatio(text: string): number {
+  const pitches = (text.match(/\b(my (?:app|tool|product|book|course|newsletter|startup|company)|check out my|buy now|order now)\b/gi) ?? []).length;
   const links = (text.match(/https?:\/\/\S+/g) ?? []).length;
-  const ownProductMarkers = (text.match(/\b(my (?:app|tool|product|book|course|newsletter|startup|company)|check out my|signup|sign up|buy now|order now)\b/gi) ?? []).length;
-  const words = wordCount(text);
-  if (words === 0) return 0;
-  return (links + ownProductMarkers) / Math.max(1, words / 10);
+  const signUps = (text.match(/\b(signup|sign up)\b/gi) ?? []).length;
+  // One link or one "sign up" with no pitch is an ordinary post. Without this
+  // check every post of 16 words or fewer that carried a link counted as promo.
+  if (pitches === 0 && links + signUps < 2) return 0;
+  return (pitches + links + signUps) / Math.max(1, wordCount(text) / 10);
 }
