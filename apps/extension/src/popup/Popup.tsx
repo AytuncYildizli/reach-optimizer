@@ -729,7 +729,7 @@ export function Popup() {
             </div>
             <div style={{ fontSize: 11, color: '#555', lineHeight: 1.6 }}>
               {'\u2705'} Real-time Reach Score (0-100)<br/>
-              {'\u2705'} 22-signal breakdown: Engagement, Curiosity, Dwell, Risk<br/>
+              {'\u2705'} 25-signal breakdown: Engagement, Curiosity, Dwell, Risk<br/>
               {'\u2705'} Reach Forecast with What-If Scenarios<br/>
               {'\u2705'} X-Ray Mode (score every tweet on timeline)<br/>
               {'\u{1F511}'} Turn on AI features in Settings: your Anthropic key, Claude Code or Codex

@@ -9,6 +9,8 @@ const idAt = (ms: number) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 
 let tracker: typeof import('./post-tracker');
 let linked: OwnPost[];
+/** The text boxes of the composer. */
+let boxes: Array<{ value: string }>;
 
 /** What X shows besides the text: a preview of a page, the post with this ID, or a "Show more" button. */
 interface Extras {
@@ -36,7 +38,11 @@ function draftLeft(text: string, times: Partial<Draft> = {}): void {
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW });
   // The page's main menu links to the profile of the signed-in account.
-  vi.stubGlobal('document', { querySelector: (selector: string) => (selector.includes('"/Me_Test"') ? {} : null) });
+  boxes = [];
+  vi.stubGlobal('document', {
+    querySelector: (selector: string) => (selector.includes('"/Me_Test"') ? {} : null),
+    querySelectorAll: () => boxes,
+  });
   vi.resetModules();
   tracker = await import('./post-tracker');
   linked = [];
@@ -118,6 +124,21 @@ describe('postSeen', () => {
     expect(linked).toHaveLength(0);
   });
 
+  it('waits for the last version when a post shows up before the text box is cleared', () => {
+    const first = LONG + 'The client was ACME.';
+    const last = LONG + 'Ask me anything.';
+    draftLeft(first);
+    vi.setSystemTime(NOW + 60_000);
+    boxes = [{ value: last }];
+    show('Me_Test', idAt(NOW + 60_000), LONG.slice(0, 275), { cut: true });
+    expect(linked).toHaveLength(0);
+
+    boxes = [{ value: '' }];
+    draftLeft(last);
+    show('Me_Test', idAt(NOW + 60_000), LONG.slice(0, 275), { cut: true });
+    expect(linked.map(({ draft }) => draft.text)).toEqual([last]);
+  });
+
   it('links the first post of a thread that took an hour to write', () => {
     draftLeft('First part.');
     vi.setSystemTime(NOW + 3_600_000);
@@ -167,6 +188,7 @@ describe('isSameText', () => {
     ['a link typed with www only', 'Read www.example.com today', 'Read example.com today'],
     ['a hidden link, the page has a preview', 'Read https://example.com/report', 'Read', { preview: 'A report. From example.com' }],
     ['a hidden link with letters outside ASCII', 'Besuch https://münchen.de/rathaus', 'Besuch', { preview: 'Rathaus. From münchen.de' }],
+    ['a hidden short link of YouTube', 'Watch https://youtu.be/abc?si=1', 'Watch', { preview: 'From youtube.com' }],
     ['a hidden bare domain', 'Read example.com', 'Read', { preview: 'Example. From example.com' }],
     ['a hidden link to a post, X shows that post', 'So true https://x.com/ada/status/1?s=20', 'So true', { quote: '1' }],
     ['a post that is only a link', 'https://example.com/report', '', { preview: 'A report. From example.com' }],
@@ -178,6 +200,10 @@ describe('isSameText', () => {
     ['a dot that is no link', 'We moved from Node.js to Go.', 'We moved from Node.js to Go.'],
     ['a site typed in capitals', 'Read Example.COM/Report today', 'Read example.com/Report today'],
     ['a link with a slash at the end', 'Read https://example.com/ today', 'Read example.com today'],
+    ['a site with a slash and a full stop', 'We are live at https://example.com/. Tell me what breaks', 'We are live at example.com. Tell me what breaks'],
+    ['a site with a slash in brackets', 'We are live (https://example.com/)', 'We are live (example.com)'],
+    ['a site with a slash and a Japanese full stop', '公開しました https://example.com/。', '公開しました example.com。'],
+    ['an accent written as two characters', 'Menu: https://example.com/cafe\u0301 today', 'Menu: example.com/caf\u00e9 today'],
     ['a long post that X cuts', LONG, LONG.slice(0, 275), { cut: true }],
     ['a long post that X cuts inside a link', `${LONG}https://example.com/a/long/path`, `${LONG}example.com/a/lo`, { cut: true }],
   ])('matches %s', (_name, draft, shown, extras) => {
@@ -200,6 +226,9 @@ describe('isSameText', () => {
     ['a picture without text', 'https://example.com/report', ''],
     ['a preview of another site', 'https://example.com/report', '', { preview: 'News. From example.org' }],
     ['a preview of another site below the same words', 'Read this https://example.com/private', 'Read this', { preview: 'News. From example.org' }],
+    ['a preview of a site whose name ends the same', 'Read this https://example.com/private', 'Read this', { preview: 'From notexample.com' }],
+    ['a preview that only mentions the name', 'Read this https://example.com/private', 'Read this', { preview: 'Example com. From example.org' }],
+    ['another page before the end of a cut post', `Read https://example.com/report/private first. ${LONG}`, `Read example.com/report first. ${LONG.slice(0, 200)}`, { cut: true }],
     ['a quote of another post', 'So true https://x.com/ada/status/1', 'So true', { quote: '11' }],
   ])('does not match %s', (_name, draft, shown, extras) => {
     expect(tracker.isSameText(draft, shown, extras?.cut ?? false, card(extras))).toBe(false);

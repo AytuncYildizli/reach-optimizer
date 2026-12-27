@@ -356,8 +356,8 @@ function onDraftLeft(text: string): void {
       text,
       score: engine.evaluate({ ...input, text }).score,
       predictedReach: 0,
-      // Without a score nobody looked where it was written. Keep it out of the reach model.
-      kind: latestInput ? latestKind : 'reply',
+      // Without a score only a later post of a thread is known. Keep the others out of the reach model.
+      kind: latestInput || latestKind === 'thread' ? latestKind : 'reply',
       startedAt: latestInput ? latestStartedAt : Date.now() - 1000,
       editedAt: Date.now(),
     });
@@ -404,8 +404,10 @@ async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
 function onComposerTextChange(composerEl: HTMLElement | null, text: string, finalText = ""): void {
   // If text is empty, reset to idle state
   if (!composerEl || !text) {
-    if (finalText) onDraftLeft(finalText);
+    // A thread is posted when its last text box is left, also when that one holds only a picture.
+    if (finalText || latestKind === 'thread') onDraftLeft(finalText);
     latestInput = null;
+    latestKind = composerEl ? draftKind(composerEl) : 'post';
     latestPredictedReach = 0;
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
