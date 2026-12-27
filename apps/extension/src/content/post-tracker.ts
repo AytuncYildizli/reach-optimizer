@@ -73,7 +73,7 @@ function comparable(text: string): string {
 
 interface Address {
   host: string;
-  /** Host and path, without a slash at the end. */
+  /** Host and path, without a slash at the end. One at the end of a query counts. */
   whole: string;
   /** Whether the text ends with this address. */
   isAtEnd: boolean;
@@ -84,7 +84,7 @@ function addresses(text: string): Address[] {
   const plain = text.normalize('NFC').replace(SCHEME, ' ').trim();
   return [...plain.matchAll(LINK)].map(({ 0: match, 1: name, 2: path, index }) => {
     const host = name!.toLowerCase();
-    return { host, whole: (host + path!).replace(/\/$/, ''), isAtEnd: index + match.length === plain.length };
+    return { host, whole: (host + path!).replace(/^([^?#]*)\/$/, '$1'), isAtEnd: index + match.length === plain.length };
   });
 }
 
