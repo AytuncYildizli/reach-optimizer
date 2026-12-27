@@ -532,7 +532,7 @@ export function runBacktest(posts: HistoryPost[], options: BacktestOptions = {})
   }
 
   const snapshot: ReachModelSnapshot = {
-    version: 1,
+    version: 2,
     scoringContract: SCORING_CONTRACT,
     status,
     reason,
