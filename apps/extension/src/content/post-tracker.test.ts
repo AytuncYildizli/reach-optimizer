@@ -10,21 +10,23 @@ const idAt = (ms: number) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 let tracker: typeof import('./post-tracker');
 let linked: OwnPost[];
 
-/** What X shows below the text: a preview of a page, or a quoted post. */
-interface Below {
+/** What X shows besides the text: a preview of a page, a quoted post, or a "Show more" button. */
+interface Extras {
   preview?: string;
   quote?: string;
+  cut?: boolean;
 }
 
-function card({ preview, quote }: Below = {}): HTMLElement {
+function card({ preview, quote, cut = false }: Extras = {}): HTMLElement {
   const part = (textContent: string | undefined) => (textContent === undefined ? [] : [{ textContent, closest: () => null }]);
   return {
+    querySelector: () => (cut ? {} : null),
     querySelectorAll: (selector: string) => part(selector.includes('t.co') ? preview : quote),
   } as unknown as HTMLElement;
 }
 
-function show(who: string, id: string, text: string, below?: Below): void {
-  tracker.postSeen(`/${who}/status/${id}`, text, card(below));
+function show(who: string, id: string, text: string, extras?: Extras): void {
+  tracker.postSeen(`/${who}/status/${id}`, text, card(extras));
 }
 
 function draftLeft(text: string, times: Partial<Draft> = {}): void {
@@ -108,6 +110,14 @@ describe('postSeen', () => {
     expect(linked).toHaveLength(0);
   });
 
+  it('leaves out a post that was made long after the draft was closed', () => {
+    draftLeft('Deleting steps did more for our churn.');
+    vi.setSystemTime(NOW + 3_600_000);
+    show('Me_Test', idAt(NOW + 3_600_000), 'Deleting steps did more for our churn.');
+
+    expect(linked).toHaveLength(0);
+  });
+
   it('links the shortest post, and one from a computer whose clock is fast', () => {
     draftLeft('gm ☀️☀️');
     show('Me_Test', idAt(NOW - 90_000), 'gm');
@@ -126,8 +136,8 @@ describe('postSeen', () => {
 });
 
 describe('isSameText', () => {
-  // draft, text of the post on the page, what is below that text
-  it.each<[string, string, string, Below?]>([
+  // draft, text of the post on the page, what else its card shows
+  it.each<[string, string, string, Extras?]>([
     ['emoji are images on the page', 'Launch day ❤️ everyone 1️⃣ 🇹🇷 👩‍💻 ℹ️', 'Launch day everyone'],
     ['a link without https and www', 'Read https://www.example.com/a/long/path?x=1 today', 'Read example.com/a/long/pa… today'],
     ['a link typed with www only', 'Read www.example.com today', 'Read example.com today'],
@@ -142,28 +152,34 @@ describe('isSameText', () => {
     ['a link with letters outside ASCII', 'Besuch https://münchen.de/rathaus heute', 'Besuch münchen.de/rathaus heute'],
     ['a link with an underscore', 'Try https://my_app.example.com/x now', 'Try my_app.example.com/x now'],
     ['a dot that is no link', 'We moved from Node.js to Go.', 'We moved from Node.js to Go.'],
-    ['a long post that X cuts', LONG, LONG.slice(0, 275) + '…'],
-  ])('matches %s', (_name, draft, shown, below) => {
-    expect(tracker.isSameText(draft, shown, card(below))).toBe(true);
+    ['a link with a slash at the end', 'Read https://example.com/ today', 'Read example.com today'],
+    ['a long post that X cuts', LONG, LONG.slice(0, 275), { cut: true }],
+    ['a long post that X cuts inside a link', `${LONG}https://example.com/a/long/path`, `${LONG}example.com/a/lo`, { cut: true }],
+  ])('matches %s', (_name, draft, shown, extras) => {
+    expect(tracker.isSameText(draft, shown, card(extras))).toBe(true);
   });
 
-  it.each<[string, string, string, Below?]>([
+  it.each<[string, string, string, Extras?]>([
     ['another ending', 'Read this carefully before you decide', 'Read this carefully'],
     ['another ending of a long post', LONG, LONG.slice(0, 200) + 'and then it broke.'],
     ['another text with the same start as a link draft', 'Read this: https://example.com/abandoned', 'Read this carefully before making a decision'],
     ['a post without the link', 'Read this https://example.com/private', 'Read this'],
     ['a quote instead of the link', 'Read this https://example.com/private', 'Read this', { quote: 'Ada @ada Ship it' }],
     ['another site', 'Read https://example.com/a today', 'Read example.org/a today'],
+    ['another page of the same site', 'Read https://example.com/private?token=1 today', 'Read example.com/public today'],
+    ['the home page of the same site', 'Read https://example.com/private today', 'Read example.com today'],
+    ['another page behind a cut link', 'Read https://example.com/private/report today', 'Read example.com/public/rep… today'],
+    ['a shorter post that is not cut', LONG, LONG.slice(0, 275)],
     ['another word after a dot', 'Node.js is dead', 'Node.js is great'],
     ['a picture without text', 'https://example.com/report', ''],
     ['a preview of another site', 'https://example.com/report', '', { preview: 'News. From example.org' }],
-  ])('does not match %s', (_name, draft, shown, below) => {
-    expect(tracker.isSameText(draft, shown, card(below))).toBe(false);
+  ])('does not match %s', (_name, draft, shown, extras) => {
+    expect(tracker.isSameText(draft, shown, card(extras))).toBe(false);
   });
 
   it('stays fast on the longest post without a space', () => {
     const started = performance.now();
-    tracker.isSameText('a'.repeat(25_000), 'b', card());
+    for (const text of ['a'.repeat(25_000), 'a.'.repeat(12_500)]) tracker.isSameText(text, 'b', card());
     expect(performance.now() - started).toBeLessThan(200);
   });
 });
