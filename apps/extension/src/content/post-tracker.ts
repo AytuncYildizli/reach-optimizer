@@ -49,9 +49,10 @@ export function setupPostTracker(callback: (post: OwnPost) => void): void {
 
 const SCHEME = /https?:\/\//gi;
 // X links an address with https, with www, or with neither. Its path ends at a
-// space, or at text in a script that puts no space after an address.
+// space, before punctuation that closes a sentence or a bracket, or at text in
+// a script that puts no space after an address.
 const LINK =
-  /(?:www\.)?((?:[\p{sc=Latin}0-9_-]{1,63}\.){1,10}[a-z]{2,63})((?::\d+)?(?:[/?#][^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*)?)/giu;
+  /(?:www\.)?((?:[\p{sc=Latin}0-9_-]{1,63}\.){1,10}[a-z]{2,63})((?::\d+)?(?:[/?#](?:[^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]*(?:[^\s\p{P}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]|[-_#%&@*/…]))?)?)/giu;
 // Emoji that are also letters, digits or marks: "1️⃣", "ℹ️" and the marks after "❤️".
 const EMOJI_PARTS = /[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Variation_Selector}/gu;
 
@@ -70,6 +71,34 @@ function comparable(text: string): string {
     .toLowerCase();
 }
 
+interface Address {
+  host: string;
+  /** Host and path, without a slash at the end. */
+  whole: string;
+  /** Whether the text ends with this address. */
+  isAtEnd: boolean;
+}
+
+/** The addresses in a text, without "https://" and "www.". Only the host ignores upper and lower case. */
+function addresses(text: string): Address[] {
+  const plain = text.normalize('NFC').replace(SCHEME, ' ').trim();
+  return [...plain.matchAll(LINK)].map(({ 0: match, 1: name, 2: path, index }) => {
+    const host = name!.toLowerCase();
+    return { host, whole: (host + path!).replace(/\/$/, ''), isAtEnd: index + match.length === plain.length };
+  });
+}
+
+/** Whether the addresses that a post shows are the ones in the draft. */
+function sameAddresses(draft: string, shownText: string, isCut: boolean): boolean {
+  const typed = addresses(draft);
+  return addresses(shownText).every(({ whole, isAtEnd }, i) => {
+    // X shortens a long address with "…", and the end of a cut text can be inside an address.
+    const [start, rest] = whole.split('…');
+    const isPart = rest !== undefined || (isCut && isAtEnd);
+    return isPart ? !!typed[i]?.whole.startsWith(start!) : typed[i]?.whole === whole;
+  });
+}
+
 /**
  * Whether a card shows where a link at the end of a post leads: the quoted post
  * itself, or a preview that names the site. A short link shows another site, so
@@ -78,28 +107,15 @@ function comparable(text: string): string {
 function showsTarget(card: HTMLElement, host: string, path: string): boolean {
   const postId = /^(?:x|twitter)\.com$/i.test(host) && path.match(/\/status\/(\d+)/)?.[1];
   if (postId) return card.querySelector(`[data-href$="/status/${postId}"]`) !== null;
+  // The short links of YouTube's own Share button are the exception.
+  const site = host.toLowerCase().replace(/^youtu\.be$/, 'youtube.com');
   return [...card.querySelectorAll('a[href^="https://t.co/"]')].some(
     (part) =>
       // Not a preview inside a quoted post, and not a link in the text, whose element names its language.
       part.closest('article') === card &&
       !part.closest('div[lang]') &&
-      comparable(part.textContent ?? '').includes(comparable(host)),
+      addresses(part.textContent ?? '').some((address) => address.host === site),
   );
-}
-
-/** The addresses in a text, without "https://", "www." and a slash at the end. */
-function addresses(text: string): string[] {
-  return [...text.replace(SCHEME, ' ').matchAll(LINK)].map(([, host, path]) => (host!.toLowerCase() + path!).replace(/\/$/, ''));
-}
-
-/** Whether the addresses that a post shows are the ones in the draft. X cuts a long one and ends it with "…". */
-function sameAddresses(draft: string, shownText: string, isCut: boolean): boolean {
-  const typed = addresses(draft);
-  return addresses(shownText).every((shown, i, all) => {
-    const [start, rest] = shown.split('…');
-    const isWhole = rest === undefined && !(isCut && i === all.length - 1);
-    return isWhole ? typed[i] === shown : !!typed[i]?.startsWith(start!);
-  });
 }
 
 /**
@@ -149,6 +165,9 @@ export function postSeen(href: string | null | undefined, text: string, isCut: b
   if (waiting.length === 0 || linkedIds.has(id)) return;
   // The main menu links to the profile of the account that is signed in.
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
+  // X can show a post before it clears the text box. Until then only older versions of the draft are here.
+  const boxes = document.querySelectorAll<HTMLTextAreaElement>('[data-composer] textarea');
+  if ([...boxes].some((box) => box.value && isSameText(box.value, text, isCut, card))) return;
 
   const created = postedAt(id);
   const distance = (leftAt: number) => Math.abs(created.getTime() - leftAt);
