@@ -84,7 +84,7 @@ function shownInstead(card: HTMLElement, host: string): string | undefined {
 
 /** The addresses in a text, without "https://", "www." and a slash at the end. */
 function addresses(text: string): string[] {
-  return [...text.replace(SCHEME, ' ').matchAll(LINK)].map(([, host, path]) => (host! + path!).toLowerCase().replace(/\/$/, ''));
+  return [...text.replace(SCHEME, ' ').matchAll(LINK)].map(([, host, path]) => (host!.toLowerCase() + path!).replace(/\/$/, ''));
 }
 
 /** Whether the addresses that a post shows are the ones in the draft. X cuts a long one and ends it with "…". */
@@ -124,8 +124,12 @@ export function isSameText(draft: string, shownText: string, card: HTMLElement):
 
 /** Call when a draft leaves the composer: posted, closed or deleted. */
 export function draftLeftComposer(draft: Draft): void {
+  const leftAt = Date.now();
+  // A thread is posted when its last text box is left. Until then its first post was still open.
+  const first = draft.kind === 'thread' ? [...waiting].reverse().find((other) => other.draft.kind !== 'thread') : undefined;
+  if (first) first.leftAt = leftAt;
   if (comparable(draft.text).length < MIN_LETTERS) return;
-  waiting = [...waiting, { draft, leftAt: Date.now() }].slice(-MAX_WAITING);
+  waiting = [...waiting, { draft, leftAt }].slice(-MAX_WAITING);
 }
 
 function postedAt(id: string): Date {
