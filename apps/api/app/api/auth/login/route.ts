@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from '@lib/env';
+import { applyRateLimit, clientIp } from '@lib/middleware';
 
 function generateCodeVerifier(): string {
   const array = new Uint8Array(32);
@@ -17,7 +18,10 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
     .replace(/=+$/, '');
 }
 
-export async function GET(_request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const rateLimited = applyRateLimit(request, clientIp(request));
+  if (rateLimited) return rateLimited;
+
   const state = crypto.randomUUID();
   const codeVerifier = generateCodeVerifier();
   const codeChallenge = await generateCodeChallenge(codeVerifier);

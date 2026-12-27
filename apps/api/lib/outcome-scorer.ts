@@ -1,4 +1,10 @@
 /**
+ * Scales the log curve so a weighted engagement rate of 0.1% scores about 14,
+ * 1% about 49, 5% about 81, and 10% about 95. It rounds to 100 from about 12.3%.
+ */
+const OUTCOME_SCALE = 47.5;
+
+/**
  * Calculates a normalized outcome score (0-100) from real tweet metrics.
  * Based on X algorithm signal weights from research.
  */
@@ -22,14 +28,8 @@ export function calculateOutcomeScore(metrics: {
   const views = Math.max(metrics.views, 1);
   const engagementRate = weighted / views;
 
-  // Map to 0-100 scale
-  // Based on research: avg engagement rate ~0.12%, good = 1%, viral = 5%+
-  // engagementRate of 0.001 = ~20, 0.01 = ~50, 0.05 = ~80, 0.1+ = ~95
-  const score = Math.round(
-    Math.min(100, Math.max(0, 20 * Math.log10(engagementRate * 1000 + 1) * 10)),
-  );
-
-  return Math.min(100, Math.max(0, score));
+  const score = OUTCOME_SCALE * Math.log10(engagementRate * 1000 + 1);
+  return Math.round(Math.min(100, Math.max(0, score)));
 }
 
 /**
