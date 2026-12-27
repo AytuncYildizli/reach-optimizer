@@ -96,8 +96,9 @@ describe('parseSuggestions', () => {
   });
 
   it('counts the longest suggestion like X does', () => {
-    const fits = ['長'.repeat(140), `Read https://example.com/${'a'.repeat(300)}`];
-    const reply = JSON.stringify({ suggestions: ['長'.repeat(141), ...fits] });
+    const link = 'https://example.com/report.'; // 23 and a full stop
+    const fits = ['長'.repeat(140), `Read https://example.com/${'a'.repeat(300)}`, `${'x'.repeat(255)} ${link}`];
+    const reply = JSON.stringify({ suggestions: ['長'.repeat(141), `${'x'.repeat(256)} ${link}`, ...fits] });
     expect(parseSuggestions(reply, { maxLength: 280 })).toEqual(fits);
   });
 
