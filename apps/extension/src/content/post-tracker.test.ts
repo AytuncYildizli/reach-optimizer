@@ -127,12 +127,19 @@ describe('postSeen', () => {
     expect(linked.map(({ draft }) => draft.text)).toEqual(['First part.']);
   });
 
-  it('links the first post of a thread with 25 posts', () => {
+  it('links the first post of a long thread, however often its other posts were edited', () => {
     draftLeft('First part.');
-    for (let i = 2; i <= 25; i++) draftLeft(`Part number ${i}.`, { kind: 'thread' });
+    for (let i = 2; i <= 75; i++) draftLeft(`Part number ${i}.`, { kind: 'thread' });
     show('Me_Test', idAt(NOW), 'First part.');
 
     expect(linked.map(({ draft }) => draft.text)).toEqual(['First part.']);
+  });
+
+  it('forgets the oldest of many drafts', () => {
+    for (let i = 1; i <= 21; i++) draftLeft(`Draft number ${i}.`);
+    for (const i of [1, 2, 21]) show('Me_Test', idAt(NOW + i), `Draft number ${i}.`);
+
+    expect(linked.map(({ draft }) => draft.text)).toEqual(['Draft number 2.', 'Draft number 21.']);
   });
 
   it('links the shortest post, and one from a computer whose clock is fast', () => {
