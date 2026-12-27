@@ -388,7 +388,7 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (377 passing: 158 rules-engine, 51 ai-checks, 106 api, 62 extension)
+# All tests (384 passing: 158 rules-engine, 51 ai-checks, 106 api, 69 extension)
 pnpm test
 
 # Local AI helper (7 tests, no install needed)
