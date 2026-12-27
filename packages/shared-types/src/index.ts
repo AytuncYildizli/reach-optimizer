@@ -5,3 +5,4 @@ export * from './account-reach';
 export * from './api';
 export * from './claude';
 export * from './ai-check';
+export * from './post-length';

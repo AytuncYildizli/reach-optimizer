@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
-import { AI_CHECK_LIMITS } from "@reach/shared-types";
+import { AI_CHECK_LIMITS, postLength } from "@reach/shared-types";
 import { buildTimingData, SCORING_CONTRACT } from "@reach/rules-engine";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
@@ -9,7 +9,7 @@ import { computeForecast, formatNumber } from "./forecast-engine";
 import { AI_ICON, SIGNAL_ICONS } from "./signal-icons";
 
 /** The model sees the tweet, so it knows the language better than a guess in code would. */
-const SAME_LANGUAGE = 'Write in the language the original tweet is written in, whatever it is. Never translate it. A few English product names or terms do not make a tweet English.';
+const SAME_LANGUAGE = 'Write in the language the original tweet is written in, whatever it is. Never translate it. A few English product names or terms do not make a tweet English. X counts Chinese, Japanese and Korean characters twice, so halve every length limit for these languages.';
 
 /** Whether `text` is still the draft on screen. An answer about an older draft must not show up under the new one. */
 function useIsOnScreen(text: string): () => boolean {
@@ -189,7 +189,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
         const cleaned = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         const parsed = JSON.parse(cleaned);
         const suggestions: string[] = (parsed.suggestions || []).filter(
-          (s: unknown) => typeof s === 'string' && s.length > 10 && s.length <= 280
+          (s: unknown) => typeof s === 'string' && s.length > 10 && postLength(s) <= 280
         );
         if (suggestions.length === 0) throw new Error('No usable rewrite');
 
