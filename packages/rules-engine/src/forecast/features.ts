@@ -147,6 +147,8 @@ function finite(n: number): number {
  * whenever the same post can get a different signal score, so models saved
  * with the old scores are refitted instead of used.
  * scoring-contract.test.ts fails when a score changes without a new number.
+ * A new number hides the forecast until the server has refitted and the user
+ * has an extension with the same number.
  */
 export const SCORING_CONTRACT = 1;
 
