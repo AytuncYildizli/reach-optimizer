@@ -29,7 +29,7 @@ Until a forecast beats your usual reach, it says "Not yet".
 ### Score Overlay + Reach Forecast
 Real-time 0-100 score as you type in the X.com composer. Signal bars grouped into 4 buckets — Engagement, Curiosity, Dwell, Risk — summing 25 signal predictors. Reach Forecast shows an interval only when a per-account model beats that account's rolling median on newer posts. Otherwise it stays uncalibrated.
 
-The panel is in English or Turkish. It follows X's display language; to pick one yourself, open the extension popup and go to Settings. The scoring rules only read English for now, so the panel says when a draft in another language gets a less accurate score.
+The panel speaks English, Spanish, Indonesian, Japanese, Brazilian Portuguese, Turkish and Simplified Chinese. It follows X's display language; to pick one yourself, open the extension popup and go to Settings. The scoring rules only read English for now, so the panel says when a draft in another language gets a less accurate score.
 
 ![Score Overlay with Reach Forecast](docs/screenshots/overlay-score-forecast.png)
 
@@ -369,7 +369,7 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (369 passing: 158 rules-engine, 51 ai-checks, 106 api, 54 extension)
+# All tests (377 passing: 158 rules-engine, 51 ai-checks, 106 api, 62 extension)
 pnpm test
 
 # Rules engine only (158 tests)
