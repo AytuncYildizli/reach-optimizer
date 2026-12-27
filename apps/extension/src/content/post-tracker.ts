@@ -71,16 +71,16 @@ function comparable(text: string): string {
 }
 
 /**
- * Whether a card shows where a link at the end of a post leads: a preview that
- * names the site, or a quoted post that names its author. A short link shows
- * another site, so its post is not linked.
+ * Whether a card shows where a link at the end of a post leads: the quoted post
+ * itself, or a preview that names the site. A short link shows another site, so
+ * its post is not linked.
  */
 function showsTarget(card: HTMLElement, host: string, path: string): boolean {
-  const isPost = /^(?:x|twitter)\.com$/i.test(host);
-  const name = comparable(isPost ? (path.split('/')[1] ?? '') : host);
-  return [...card.querySelectorAll(isPost ? 'article, div[role="link"]' : 'a[href^="https://t.co/"]')].some(
+  const postId = /^(?:x|twitter)\.com$/i.test(host) && path.match(/\/status\/(\d+)/)?.[1];
+  if (postId) return card.querySelector(`[data-href$="/status/${postId}"]`) !== null;
+  return [...card.querySelectorAll('a[href^="https://t.co/"]')].some(
     // The links in the text itself are inside the element that names its language.
-    (part) => !part.closest('div[lang]') && comparable(part.textContent ?? '').includes(name),
+    (part) => !part.closest('div[lang]') && comparable(part.textContent ?? '').includes(comparable(host)),
   );
 }
 
