@@ -46,7 +46,8 @@ const ADVICE: Record<EngagementBaitKind, string> = {
 };
 
 export function detectEngagementBait(text: string): EngagementBaitKind[] {
-  const t = stripUrls(text);
+  // One space at a time: the patterns take seconds on thousands of them.
+  const t = stripUrls(text).replace(/\s+/g, ' ');
   const kinds: EngagementBaitKind[] = [];
   if (REPLY_BAIT.some((r) => r.test(t))) kinds.push('promotes_replies');
   if (SHARE_BAIT.some((r) => r.test(t))) kinds.push('promotes_shares');
