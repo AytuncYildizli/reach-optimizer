@@ -129,9 +129,6 @@ export class ComposerDetector {
     // Clear any pending analysis of the previous draft before the next debounce.
     const previous = this.currentComposer;
     if (previous) {
-      // A dialog only covers the text box behind it. That draft is still there.
-      const dialog = composer?.closest(DIALOG);
-      if (dialog && !dialog.contains(previous) && previous.isConnected && readText(previous)) this.live = '';
       this.detachComposer();
       this.reportCleared(composer);
     }

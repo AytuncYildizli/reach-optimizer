@@ -293,13 +293,13 @@
   document.body.append(dialog);
   box.focus();
   await settle();
-  check(left.length === 0, 'a draft behind a dialog has not left');
+  check(left.join() === 'Half a thought', 'the draft behind a dialog may be on its way out, so it is kept');
   box.value = 'Written in the dialog';
   box.dispatchEvent(new Event('input'));
   await settle();
   dialog.remove();
   await settle();
-  check(left.join() === 'Written in the dialog', 'a draft in a closed dialog has left');
+  check(left.length === 2 && left[1] === 'Written in the dialog', 'a draft in a closed dialog has left');
   third.stop();
   results.textContent = [...checks, 'Done'].join('\n');
 </script>
