@@ -369,7 +369,7 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (387 passing: 163 rules-engine, 51 ai-checks, 106 api, 67 extension)
+# All tests (388 passing: 163 rules-engine, 51 ai-checks, 106 api, 68 extension)
 pnpm test
 
 # Rules engine only (163 tests)
