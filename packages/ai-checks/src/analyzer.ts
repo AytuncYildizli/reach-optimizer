@@ -5,7 +5,7 @@ import { detectSlopHeuristic, type SlopResult } from './slop-detector';
 import { buildSlopAnalysisPrompt } from './prompts/slop-analysis';
 import { buildHookQualityPrompt, type HookQualityResult } from './prompts/hook-quality';
 import { buildHookSuggestionsPrompt } from './prompts/hook-suggestions';
-import { CLAUDE_REQUEST, claudeText, type RuleResult } from '@reach/shared-types';
+import { AI_CHECK_LIMITS, CLAUDE_REQUEST, claudeText, type RuleResult } from '@reach/shared-types';
 
 export interface ServerAnalysisResult {
   slopScore: number;
@@ -115,12 +115,12 @@ export class AIAnalyzer {
     const serverRuleResults: RuleResult[] = [];
 
     // AI Slop as a server rule result
-    if (slopResult.score > 20) {
+    if (slopResult.score > AI_CHECK_LIMITS.person) {
       serverRuleResults.push({
         ruleId: 'server-ai-slop',
         triggered: true,
-        points: -Math.round(slopResult.score / 10), // -2 to -10 based on score
-        severity: slopResult.score > 60 ? 'critical' : 'warning',
+        points: -Math.round(slopResult.score / 10), // -3 to -10 based on score
+        severity: slopResult.score > AI_CHECK_LIMITS.signs ? 'critical' : 'warning',
         suggestion: `AI Slop Score: ${slopResult.score}/100 (${slopResult.verdict}). ${slopResult.matches.length} AI patterns detected.`,
       });
     }

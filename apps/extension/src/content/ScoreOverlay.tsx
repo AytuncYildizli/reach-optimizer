@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
+import { AI_CHECK_LIMITS } from "@reach/shared-types";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
 import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
@@ -555,8 +556,8 @@ function Tips({ suggestions, signalScores }: { suggestions: Suggestion[]; signal
 // AiCheckRow — how AI-written the draft sounds
 // ---------------------------------------------------------------------------
 function aiVerdict(score: number) {
-  if (score <= 30) return t('ai_person');
-  if (score <= 60) return t('ai_some');
+  if (score <= AI_CHECK_LIMITS.person) return t('ai_person');
+  if (score <= AI_CHECK_LIMITS.signs) return t('ai_some');
   return t('ai_like');
 }
 
