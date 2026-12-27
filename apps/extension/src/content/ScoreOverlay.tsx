@@ -199,7 +199,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
       <button
         className="reachos-btn primary"
         onClick={handleOptimize}
-        disabled={loading || !text || text.length < 10}
+        disabled={loading || text.trim().length < 10}
       >
         {loading ? t('writing') : results.length > 0 || alreadyGood ? t('rewriteAgain') : t('rewrite')}
       </button>
@@ -586,11 +586,9 @@ function Tips({ suggestions, signalScores }: { suggestions: Suggestion[]; signal
 // AiCheckRow — how AI-written the draft sounds
 // ---------------------------------------------------------------------------
 function aiVerdict(score: number) {
-  if (score <= 20) return t('ai_natural');
-  if (score <= 40) return t('ai_mild');
-  if (score <= 60) return t('ai_moderate');
-  if (score <= 80) return t('ai_high');
-  return t('ai_obvious');
+  if (score <= 30) return t('ai_person');
+  if (score <= 60) return t('ai_some');
+  return t('ai_like');
 }
 
 function AiCheckRow({ analysis, isServerPending }: { analysis: AnalysisResult; isServerPending: boolean }) {

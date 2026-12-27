@@ -1,39 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
+import { optimizeDraft, roundLimit } from '@lib/optimize';
+import { draftText, mediaType, readJsonObject } from '@lib/validation';
 import { ScoreEngine } from '@reach/rules-engine';
-import { detectLanguage, getLanguageInstruction } from '@reach/ai-checks';
+import { detectLanguage, getLanguageInstruction, parseSuggestions } from '@reach/ai-checks';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // Allow up to 60s for multiple rounds
 
 const engine = new ScoreEngine();
 
-interface OptimizeRound {
-  round: number;
-  bestText: string;
-  bestScore: number;
-  delta: number; // vs original
-  alternatives: { text: string; score: number }[];
-}
-
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-  const originalText = body.content as string;
-  const maxRounds = Math.min(body.maxRounds || 5, 5);
-  // Optional composer context — when present we score original + variations
-  // with the same media + quote state the client saw, so deltas line up and
-  // v4 signals (vqv, quoted_click, quoted_vqv) apply consistently.
-  const hasMedia = body.hasMedia === true;
-  const mediaType = body.mediaType as 'image' | 'video' | 'gif' | 'poll' | undefined;
-  const isQuoteTweet = body.isQuoteTweet === true;
-  const quotedMediaType = body.quotedMediaType as 'image' | 'video' | 'gif' | 'poll' | undefined;
-
-  if (!originalText || originalText.length < 10) {
+  const body = await readJsonObject(request);
+  const originalText = draftText(body?.content, 10);
+  if (!body || originalText === null) {
     return NextResponse.json({ success: false, error: 'Content too short' }, { status: 400 });
   }
 
@@ -46,66 +31,54 @@ export async function POST(request: NextRequest) {
   const rateLimited = applyRateLimit(request, userId);
   if (rateLimited) return rateLimited;
 
-  if (!env.ANTHROPIC_API_KEY) {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
     return NextResponse.json({ success: false, error: 'AI not configured' }, { status: 503 });
   }
 
-  // Score original
-  const originalResult = engine.evaluate({ text: originalText, platform: 'x', isThread: false, hasMedia, mediaType, isQuoteTweet, quotedMediaType });
-  const originalScore = originalResult.score;
+  // Optional composer context — when present we score original + variations
+  // with the same media + quote state the client saw, so deltas line up and
+  // v4 signals (vqv, quoted_click, quoted_vqv) apply consistently.
+  const composer = {
+    platform: 'x' as const,
+    isThread: false,
+    hasMedia: body.hasMedia === true,
+    mediaType: mediaType(body.mediaType),
+    isQuoteTweet: body.isQuoteTweet === true,
+    quotedMediaType: mediaType(body.quotedMediaType),
+  };
 
-  let currentBest = originalText;
-  let currentBestScore = originalScore;
-  const rounds: OptimizeRound[] = [];
-  let totalGenerated = 0;
+  const data = await optimizeDraft({
+    originalText,
+    maxRounds: roundLimit(body.maxRounds),
+    score: (text) => engine.evaluate({ text, ...composer }).score,
+    // The original draft goes along with each seed for language detection.
+    generate: (seedText, round) => generateVariations(apiKey, seedText, round, originalText),
+  });
 
-  for (let round = 1; round <= maxRounds; round++) {
-    // Generate 3 variations of current best (pass originalText for language detection)
-    const variations = await generateVariations(env.ANTHROPIC_API_KEY, currentBest, round, originalText);
-    totalGenerated += variations.length;
-
-    // Score each variation with the same media + quote context as the original.
-    const scored = variations.map(text => {
-      const result = engine.evaluate({ text, platform: 'x', isThread: false, hasMedia, mediaType, isQuoteTweet, quotedMediaType });
-      return { text, score: result.score };
-    });
-
-    // Find the best this round
-    const roundBest = scored.reduce((best, v) => v.score > best.score ? v : best, { text: currentBest, score: currentBestScore });
-
-    rounds.push({
-      round,
-      bestText: roundBest.text,
-      bestScore: roundBest.score,
-      delta: roundBest.score - originalScore,
-      alternatives: scored.sort((a, b) => b.score - a.score),
-    });
-
-    // Stop conditions
-    if (roundBest.score >= 85) break; // Perfect tier
-    if (roundBest.score <= currentBestScore && round > 1) break; // Plateau
-
-    // Update best for next round
-    if (roundBest.score > currentBestScore) {
-      currentBest = roundBest.text;
-      currentBestScore = roundBest.score;
-    }
+  // No rewrite at all means the model calls failed or returned nothing usable.
+  // That is not the same as "no rewrite beat the original".
+  if (data.totalGenerated === 0) {
+    return NextResponse.json({ success: false, error: 'No rewrites could be generated' }, { status: 502 });
   }
 
-  return NextResponse.json({
-    success: true,
-    data: {
-      originalScore,
-      finalScore: currentBestScore,
-      improvement: currentBestScore - originalScore,
-      rounds,
-      totalGenerated,
-      bestText: currentBest,
-    }
-  });
+  return NextResponse.json({ success: true, data });
 }
 
+/** Up to three rewrites of `seedText`. A failed or unreadable model call yields none. */
 async function generateVariations(apiKey: string, seedText: string, round: number, originalText: string): Promise<string[]> {
+  try {
+    const response = await requestVariations(apiKey, seedText, round, originalText);
+    if (!response.ok) return [];
+    const data = await response.json();
+    return parseSuggestions(data.content?.[0]?.text, { minLength: 11, maxLength: 280 });
+  } catch (error) {
+    console.error('[AutoOptimize] Variation request failed:', error);
+    return [];
+  }
+}
+
+function requestVariations(apiKey: string, seedText: string, round: number, originalText: string): Promise<Response> {
   const lang = detectLanguage(originalText);
   const langInstruction = getLanguageInstruction(lang);
 
@@ -116,7 +89,7 @@ async function generateVariations(apiKey: string, seedText: string, round: numbe
   // Lower temperature to reduce hallucination — 0.4 base, slight increase per round
   const temperature = Math.min(0.4 + (round * 0.05), 0.6);
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+  return fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -168,16 +141,4 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`
       }],
     }),
   });
-
-  if (!response.ok) return [];
-
-  try {
-    const data = await response.json();
-    const raw = data.content?.[0]?.text ?? '{}';
-    const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    const result = JSON.parse(cleaned);
-    return (result.suggestions || []).filter((s: string) => s && s.length > 10 && s.length <= 280);
-  } catch {
-    return [];
-  }
 }

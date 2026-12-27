@@ -305,7 +305,7 @@ button.reachos-link {
   font-size: 15px;
   line-height: 20px;
 }
-.reachos-tip p { color: #c9d0d6; }
+.reachos-tip p { color: #c9d0d6; white-space: pre-line; }
 .reachos-tip-icon {
   display: flex;
   flex-direction: column;

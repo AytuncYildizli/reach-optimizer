@@ -74,11 +74,10 @@ const en = {
   aiCheck: 'AI check',
   aiInScore: 'Included in the score',
   checking: 'Checking...',
-  ai_natural: 'natural',
-  ai_mild: 'mild AI patterns',
-  ai_moderate: 'moderate AI patterns',
-  ai_high: 'high AI probability',
-  ai_obvious: 'obvious AI, rewrite it',
+  // How the post reads. Nothing can tell who wrote it.
+  ai_person: 'reads like a person',
+  ai_some: 'some signs of AI',
+  ai_like: 'reads like AI',
   // Reply coach
   replyCoach: '{n} replies on {m} posts. Reply back to keep the conversation going.',
   getReplyIdeas: 'Get reply ideas',
@@ -146,11 +145,9 @@ const ui: Record<Locale, Record<UiKey, string>> = {
     aiCheck: 'AI kontrolü',
     aiInScore: 'Skora dahil',
     checking: 'Bakılıyor...',
-    ai_natural: 'doğal',
-    ai_mild: 'biraz AI gibi',
-    ai_moderate: 'AI gibi duruyor',
-    ai_high: 'büyük ihtimalle AI',
-    ai_obvious: 'belli ki AI, yeniden yaz',
+    ai_person: 'insan gibi',
+    ai_some: 'biraz AI gibi',
+    ai_like: 'AI gibi duruyor',
     replyCoach: '{m} gönderine {n} yanıt geldi. Sen de yanıtla, sohbet sürsün.',
     getReplyIdeas: 'Yanıt fikri al',
   },
@@ -215,7 +212,7 @@ const signals: Record<Locale, Record<SignalName, string>> = {
 };
 
 /** Tip texts keyed by the English text from the rules engine. A missing one stays English. */
-const tips: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
+export const tips: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   tr: {
     'Looks like a promo. Add #ad or "(sponsored)" — undisclosed ads tank reach on X.':
       // The engine only knows the English labels, so the tip has to name those.

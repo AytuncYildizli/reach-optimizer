@@ -102,7 +102,9 @@ function applyLearnedAdjustments(
     const raw = s.score + Math.round(adjustment * strength);
     const score = s.type === 'positive' ? Math.max(0, raw) : Math.min(0, raw);
     if (score === s.score) continue;
-    signalScores[name] = { ...s, score, learnedAdjustment: score - s.score };
+    // A penalty that is cancelled has nothing left to warn about.
+    const suggestion = s.type === 'negative' && score === 0 ? undefined : s.suggestion;
+    signalScores[name] = { ...s, score, learnedAdjustment: score - s.score, suggestion };
   }
 }
 
