@@ -30,6 +30,10 @@ const CLICK_BAIT: RegExp[] = [
   /\blink\s+in\s+(my\s+)?bio\b/i,
 ];
 
+// What the author does is no request: "I reply with notes and I'll add numbers."
+const OWN_ACTION =
+  /\b(?:i|we) (?:\w+ )?(?:comment|reply|type|drop|leave|say|tag|rt|retweet|repost|share|send|forward|spread|click|tap)\b/gi;
+
 const EXCLUDED_HEADS: Record<EngagementBaitKind, readonly SignalName[]> = {
   promotes_replies: ['reply', 'click', 'cont_click_dwell_time'],
   promotes_shares: ['share', 'share_via_dm', 'share_via_copy_link'],
@@ -47,7 +51,7 @@ const ADVICE: Record<EngagementBaitKind, string> = {
 
 export function detectEngagementBait(text: string): EngagementBaitKind[] {
   // One space at a time: the patterns take seconds on thousands of them.
-  const t = stripUrls(text).replace(/\s+/g, ' ');
+  const t = stripUrls(text).replace(/\s+/g, ' ').replace(OWN_ACTION, ' ');
   const kinds: EngagementBaitKind[] = [];
   if (REPLY_BAIT.some((r) => r.test(t))) kinds.push('promotes_replies');
   if (SHARE_BAIT.some((r) => r.test(t))) kinds.push('promotes_shares');
