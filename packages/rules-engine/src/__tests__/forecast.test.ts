@@ -253,6 +253,9 @@ describe('time-split model', () => {
     expect(forecast.reachLow!).toBeLessThanOrEqual(forecast.predictedReach!);
     expect(forecast.predictedReach!).toBeLessThanOrEqual(forecast.reachHigh!);
 
+    // Extensions from before the scoring rules had a number use every version 1 model.
+    expect(report.snapshot.version).toBe(2);
+
     // The same model saved by a version with other scoring rules, or before the number existed.
     for (const scoringContract of [SCORING_CONTRACT + 1, undefined]) {
       const stale = forecastDraft({ text: richText(200), hasMedia: false, model: { ...report.snapshot, scoringContract } });
