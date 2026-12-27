@@ -322,7 +322,7 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 158 tests
+│   │   └── src/__tests__/      # 159 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
