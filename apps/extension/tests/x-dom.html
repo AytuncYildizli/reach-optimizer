@@ -239,6 +239,14 @@
   newPost('/example/status/' + idAt(now + 9000), 'The whole story is here', preview);
   await settle();
   check(own.length === 3, 'match a post whose link became a preview');
+  const quote = id => `<div role="link" data-href="/ada/status/${id}"><article><div dir="auto" lang="en">Ship it</div></article></div>`;
+  draftLeftComposer(draft('So true https://x.com/ada/status/123?s=20'));
+  newPost('/example/status/' + idAt(now + 9300), 'So true', quote(124));
+  await settle();
+  check(own.length === 3, 'a quote of another post does not claim the draft');
+  newPost('/example/status/' + idAt(now + 9600), 'So true', quote(123));
+  await settle();
+  check(own.length === 4, 'match a post whose link became the quoted post');
   own.length = 0;
   newPost('/example/status/' + idAt(Date.now() - 30000), 'This one was on the page before');
   await settle();
