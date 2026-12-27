@@ -7,7 +7,7 @@
  * another post's page it holds the ID of the post being replied to.
  */
 
-import type { DraftKind } from './composer-detector';
+import { openDrafts, type DraftKind } from './composer-detector';
 
 export interface Draft {
   text: string;
@@ -166,8 +166,7 @@ export function postSeen(href: string | null | undefined, text: string, isCut: b
   // The main menu links to the profile of the account that is signed in.
   if (!document.querySelector(`nav a[href="/${handle}" i]:not([role="tab"])`)) return;
   // X can show a post before it clears the text box. Until then only older versions of the draft are here.
-  const boxes = document.querySelectorAll<HTMLTextAreaElement>('[data-composer] textarea');
-  if ([...boxes].some((box) => box.value && isSameText(box.value, text, isCut, card))) return;
+  if (openDrafts().some((draft) => isSameText(draft, text, isCut, card))) return;
 
   const created = postedAt(id);
   const distance = (leftAt: number) => Math.abs(created.getTime() - leftAt);

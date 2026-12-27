@@ -71,6 +71,11 @@ function readText(editor: HTMLElement): string {
   return (editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText).trim();
 }
 
+/** What the text boxes on the page hold right now. */
+export function openDrafts(): string[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(COMPOSER_SELECTORS), readText).filter(Boolean);
+}
+
 /** `finalText` comes with an empty `text`: what the editor held when it was cleared or closed. */
 type OnTextChange = (composer: HTMLElement | null, text: string, finalText?: string) => void;
 
