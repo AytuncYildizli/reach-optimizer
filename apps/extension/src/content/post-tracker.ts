@@ -25,8 +25,7 @@ export interface OwnPost {
   postedAt: Date;
 }
 
-// A thread leaves a draft for each of its posts, so there is room for a long one.
-const MAX_WAITING = 50;
+const MAX_WAITING = 20;
 // Deleting a draft letter by letter leaves one letter, which is no post.
 const MIN_LETTERS = 2;
 // The post time comes from X's clock and the draft time from this computer's.
@@ -130,7 +129,11 @@ export function draftLeftComposer(draft: Draft): void {
   const first = draft.kind === 'thread' ? [...waiting].reverse().find((other) => other.draft.kind !== 'thread') : undefined;
   if (first) first.leftAt = leftAt;
   if (comparable(draft.text).length < MIN_LETTERS) return;
-  waiting = [...waiting, { draft, leftAt }].slice(-MAX_WAITING);
+  waiting = [...waiting, { draft, leftAt }];
+  if (waiting.length <= MAX_WAITING) return;
+  // Only the first post of a thread counts, so its other posts make room before anything else.
+  const part = waiting.findIndex((other) => other.draft.kind === 'thread');
+  waiting.splice(Math.max(part, 0), 1);
 }
 
 function postedAt(id: string): Date {
