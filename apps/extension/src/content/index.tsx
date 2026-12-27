@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import type { AnalysisResult, ScoreTier, TweetInput } from "@reach/shared-types";
+import { AI_CHECK_LIMITS, AI_CHECK_SYSTEM, aiCheckPrompt, aiCheckTip, parseAiCheck, type AnalysisResult, type ScoreTier, type TweetInput } from "@reach/shared-types";
 import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
-import { setupPostTracker } from "./post-tracker";
-import { getPostsToday, primePostsToday } from "./posts-today";
+import { draftLeftComposer, setupPostTracker, type OwnPost } from "./post-tracker";
+import { getPostsToday, incrementPostsToday, primePostsToday } from "./posts-today";
 import { setupReplyCoach } from "./reply-coach";
-import { setupXRayMode, lockPostedScore } from "./xray-mode";
+import { setupXRayMode, lockPostedScore, scanTimeline } from "./xray-mode";
 import { ScoreOverlay } from "./ScoreOverlay";
 import { watchLocale } from "./i18n";
 import { OVERLAY_STYLES } from "./styles";
@@ -38,6 +38,9 @@ let latestClientAnalysis: AnalysisResult | null = null;
 // ---------------------------------------------------------------------------
 let latestText = "";
 let latestScore = 0;
+let latestInput: TweetInput | null = null;
+let latestStartedAt = 0;
+let latestEditedAt = 0;
 let latestPredictedReach = 0;
 let latestHasMedia = false;
 let latestMediaType: 'image' | 'video' | 'gif' | 'poll' | undefined;
@@ -137,13 +140,8 @@ function doBYOKSlopDetection(text: string): void {
     chrome.runtime.sendMessage(
       {
         type: 'DIRECT_ANTHROPIC',
-        systemPrompt: `You are an AI slop detector for X/Twitter. Score how AI-generated a tweet sounds.
-Return JSON: {"slopScore": 0-100, "reason": "brief reason"}
-0 = clearly human, 100 = obviously AI-generated.
-Look for: generic phrases, buzzwords, forced structure, lack of personality, "delve/leverage/landscape/paradigm/unleash".`,
-        userPrompt: `Rate this tweet's AI slop level:\n"${text.replace(/"/g, '\\"')}"`,
-        maxTokens: 128,
-        temperature: 0.1,
+        systemPrompt: AI_CHECK_SYSTEM,
+        userPrompt: aiCheckPrompt(text),
       },
       (response) => {
         isServerPending = false;
@@ -153,33 +151,24 @@ Look for: generic phrases, buzzwords, forced structure, lack of personality, "de
         if (requestText !== latestText) return;
 
         if (response?.ok && response.data?.text && latestClientAnalysis) {
-          try {
-            const cleaned = response.data.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-            const parsed = JSON.parse(cleaned);
-            const slopScore = typeof parsed.slopScore === 'number' ? parsed.slopScore : null;
-
-            if (slopScore !== null) {
-              // Apply slop penalty: high slop = point deduction
-              const slopDelta = slopScore > 60 ? -Math.round((slopScore - 60) * 0.15) : 0;
-              const merged = mergeServerResult(
-                latestClientAnalysis,
-                { aiSlopScore: slopScore, suggestions: slopScore > 60 ? [{
-                  ruleId: 'server-ai-slop',
-                  severity: 'warning' as const,
-                  title: 'AI Slop Detection',
-                  description: parsed.reason || 'Content sounds AI-generated. Add personal voice and specific details.',
-                }] : [] },
-                slopDelta,
-              );
-              // CRITICAL: Update latestScore so post-tracker captures the merged score
-              latestScore = merged.score;
-              if (setGlobalAnalysis) setGlobalAnalysis(merged);
-              if (setGlobalServerError) setGlobalServerError(false);
-              try {
-                chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
-              } catch { /* non-critical */ }
-            }
-          } catch { /* JSON parse failed — skip */ }
+          const check = parseAiCheck(response.data.text);
+          if (check) {
+            // Apply slop penalty: high slop = point deduction
+            const slopDelta = check.score > AI_CHECK_LIMITS.signs ? -Math.round((check.score - AI_CHECK_LIMITS.signs) * 0.15) : 0;
+            const tip = aiCheckTip(check);
+            const merged = mergeServerResult(
+              latestClientAnalysis,
+              { aiSlopScore: check.score, suggestions: tip ? [tip] : [] },
+              slopDelta,
+            );
+            // CRITICAL: Update latestScore so post-tracker captures the merged score
+            latestScore = merged.score;
+            if (setGlobalAnalysis) setGlobalAnalysis(merged);
+            if (setGlobalServerError) setGlobalServerError(false);
+            try {
+              chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
+            } catch { /* non-critical */ }
+          }
         }
       },
     );
@@ -341,25 +330,82 @@ function mountOverlay() {
 
   createRoot(container).render(<ScorePanel />);
 
-  return (editor: HTMLElement | null, text: string) => {
+  return (editor: HTMLElement | null, text: string, finalText?: string) => {
     placeOverlay(host, slot, editor);
-    onComposerTextChange(editor, text);
+    onComposerTextChange(editor, text, finalText);
   };
+}
+
+// ---------------------------------------------------------------------------
+// Own posts
+// ---------------------------------------------------------------------------
+function onDraftLeft(text: string): void {
+  if (latestInput && text === latestText) {
+    draftLeftComposer({
+      text,
+      score: latestScore,
+      predictedReach: latestPredictedReach,
+      startedAt: latestStartedAt,
+      editedAt: latestEditedAt,
+    });
+  } else {
+    // The last keystrokes came right before the post, so they have no score yet.
+    const input = latestInput ?? { platform: "x", isThread: false, hasMedia: false };
+    draftLeftComposer({
+      text,
+      score: engine.evaluate({ ...input, text }).score,
+      predictedReach: 0,
+      startedAt: latestInput ? latestStartedAt : Date.now() - 1000,
+      editedAt: Date.now(),
+    });
+  }
+  // The post can be on the page before the composer is cleared.
+  scanTimeline();
+}
+
+async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
+  // X-Ray shows this post with the score the panel showed.
+  lockPostedScore(draft.text, draft.score);
+  try {
+    // The counter runs per UTC day.
+    const today = new Date().toISOString().slice(0, 10);
+    if (postedAt.toISOString().startsWith(today)) void incrementPostsToday();
+    // Only signed-in users opted into server tracking. Signed-out users stay
+    // local: the tweet text never leaves the device.
+    const { authToken } = await chrome.storage.local.get("authToken");
+    if (!authToken) return;
+    chrome.runtime.sendMessage({
+      type: "API_REQUEST",
+      endpoint: "/api/tweets/track",
+      method: "POST",
+      body: {
+        content: draft.text,
+        reachScore: draft.score,
+        predictedReach: draft.predictedReach > 0 ? draft.predictedReach : undefined,
+        optimized: true,
+        tweetUrl: url,
+      },
+    });
+  } catch {
+    // Extension context lost: skip tracking.
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Composer detection callback
 // ---------------------------------------------------------------------------
-function onComposerTextChange(composerEl: HTMLElement | null, text: string): void {
+function onComposerTextChange(composerEl: HTMLElement | null, text: string, finalText = ""): void {
   // If text is empty, reset to idle state
   if (!composerEl || !text) {
+    if (finalText) onDraftLeft(finalText);
+    latestInput = null;
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
     latestText = "";
     latestScore = 0;
     latestClientAnalysis = null;
     if (serverTimer) { clearTimeout(serverTimer); serverTimer = null; }
-    chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: 0 });
+    chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: null });
     return;
   }
 
@@ -494,8 +540,11 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string): voi
   latestClientAnalysis = result;
 
   // Keep module-level state in sync for post tracker and server requests
+  if (!latestInput) latestStartedAt = Date.now();
+  latestInput = input;
   latestText = text;
   latestScore = result.score;
+  latestEditedAt = Date.now();
   latestHasMedia = hasMedia;
   latestMediaType = media.mediaType;
   latestIsQuoteTweet = quote.isQuoteTweet;
@@ -567,12 +616,7 @@ function init(): void {
   const detector = new ComposerDetector(updateOverlay);
   detector.start();
 
-  setupPostTracker(
-    () => latestText,
-    () => latestScore,
-    () => latestPredictedReach,
-    (text, score) => lockPostedScore(text, score),
-  );
+  setupPostTracker(onOwnPost);
 
   // Listen for forecast updates from the React component
   window.addEventListener('reachos-forecast-update', ((e: CustomEvent) => {

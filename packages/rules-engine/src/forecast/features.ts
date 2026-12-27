@@ -142,6 +142,14 @@ function finite(n: number): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/**
+ * Version of the signal scores that forecast models are fitted on. Raise it
+ * whenever the same post can get a different signal score, so models saved
+ * with the old scores are refitted instead of used.
+ * scoring-contract.test.ts fails when a score changes without a new number.
+ */
+export const SCORING_CONTRACT = 1;
+
 export interface ScoredPost {
   checklistScore: number;
   signals: Record<string, number>;

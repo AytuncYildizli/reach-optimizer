@@ -14,7 +14,7 @@ const REPLY_BAIT: RegExp[] = [
   /\bdrop\s+(a|an|your)\s+(comment|reply|emoji|🔥|❤️|👇|"[^"]{1,15}")/i,
   /\b(drop|leave)\s+(a\s+)?(comment|reply)\s+(below|if|and)\b/i,
   /\btag\s+(someone|a friend|your friends?|3 friends|two friends)\s+(who|that)\b/i,
-  /\breply\s+with\s+(an?\s+)?(emoji|yes|no|["'“][^"'”]{1,15}["'”])/i,
+  /\breply\s+with\s+(an?\s+)?((emojis?|yes|no)(?![\p{L}\p{M}\p{N}_])|["'“‘][^"'”’]{1,15}["'”’])/iu,
 ];
 
 const SHARE_BAIT: RegExp[] = [

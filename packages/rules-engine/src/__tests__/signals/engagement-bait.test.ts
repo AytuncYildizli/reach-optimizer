@@ -11,6 +11,10 @@ describe('engagement bait (X PROMOTES_* labels)', () => {
     ['Comment "AI" and I\'ll DM you the full guide.', 'promotes_replies'],
     ['Reply YES and I\'ll send the template', 'promotes_replies'],
     ['Drop a 🔥 if you want part 2', 'promotes_replies'],
+    ['Reply with yes if you want the file', 'promotes_replies'],
+    ['Reply with emojis only', 'promotes_replies'],
+    ['Reply with ‘go’ and see', 'promotes_replies'],
+    ['Reply with a "NO" to skip it', 'promotes_replies'],
     ['Tag someone who needs to hear this', 'promotes_replies'],
     ['RT if you agree', 'promotes_shares'],
     ['Please retweet, this matters', 'promotes_shares'],
@@ -27,6 +31,10 @@ describe('engagement bait (X PROMOTES_* labels)', () => {
     'We shipped the fix. Changelog: https://example.com/click-here',
     'Retweets used to matter more than replies. Not anymore.',
     'Our share of revenue from DMs grew 40% this quarter.',
+    'Send the draft over and I usually reply with notes the same day.',
+    'Most founders reply with nothing at all.',
+    'They reply with noël cards every December.',
+    'They reply with yesterday\'s numbers every time.',
   ])('does not flag ordinary text %j', (text) => {
     expect(detectEngagementBait(text)).toEqual([]);
   });

@@ -82,4 +82,15 @@ describe('AIAnalyzer.fullAnalysis', () => {
       expect.objectContaining({ ruleId: 'server-ai-slop', triggered: true, points: -7 }),
     ]);
   });
+
+  it('gives no warning and takes no points for a score the panel calls natural', async () => {
+    const analyzer = new AIAnalyzer('test-key');
+    vi.spyOn(analyzer, 'assessHookQuality').mockResolvedValue(null);
+    vi.spyOn(analyzer, 'analyzeSlop')
+      .mockResolvedValueOnce({ score: 30, verdict: 'mild', matches: [] })
+      .mockResolvedValueOnce({ score: 31, verdict: 'mild', matches: [] });
+
+    expect((await analyzer.fullAnalysis('We built a robust, seamless deployment.')).serverRuleResults).toEqual([]);
+    expect((await analyzer.fullAnalysis('We built a robust, seamless deployment.')).serverRuleResults).toHaveLength(1);
+  });
 });

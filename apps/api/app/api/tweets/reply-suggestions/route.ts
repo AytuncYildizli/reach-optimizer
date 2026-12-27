@@ -3,6 +3,7 @@ import { applyRateLimit, authenticateRequest } from '@lib/middleware';
 import { env } from '@lib/env';
 import { MAX_CONTEXT_CHARS, boundedString, readJsonObject } from '@lib/validation';
 import { parseSuggestions } from '@reach/ai-checks';
+import { CLAUDE_REQUEST, claudeText } from '@reach/shared-types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -44,9 +45,7 @@ export async function POST(request: NextRequest) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 512,
-        temperature: 0.7,
+        ...CLAUDE_REQUEST,
         system: 'You generate engaging reply templates for X/Twitter. Return ONLY valid JSON.',
         messages: [
           {
@@ -70,7 +69,7 @@ Return JSON: {"suggestions": ["reply1", "reply2", "reply3"]}`,
     }
 
     const data = await response.json();
-    const suggestions = parseSuggestions(data.content?.[0]?.text, { maxLength: 280, maxItems: 5 });
+    const suggestions = parseSuggestions(claudeText(data), { maxLength: 280, maxItems: 5 });
     if (suggestions.length === 0) throw new Error('Model reply held no suggestions');
 
     return NextResponse.json({ success: true, suggestions });

@@ -39,7 +39,7 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 ![X-Ray Mode](docs/screenshots/xray-mode.png)
 
 ### AI-Powered Analysis (BYOK)
-- **AI Slop Detection** - Flags AI-sounding language (28 weighted patterns + Claude verification)
+- **AI Slop Detection** - Says whether a post reads like AI wrote it, quotes the words that do it, and says what to change
 - **Hook Quality Assessment** - 6-dimension analysis of your opening line
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
@@ -163,7 +163,7 @@ pnpm --filter @reach/rules-engine backtest -- --snapshots snapshots.json
 pnpm --filter @reach/rules-engine backtest -- a.json b.json --study --timezone Europe/Istanbul
 ```
 
-`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
+`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on older scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
 
 ### Draftroom score
 
@@ -339,11 +339,11 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 146 tests
+│   │   └── src/__tests__/      # 158 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
-│   │   └── src/__tests__/      # 13 tests
+│   │   └── src/__tests__/      # 51 tests
 │   └── shared-types/           # TypeScript types for all packages
 ├── tools/
 │   └── local-ai/               # Helper that runs Claude Code or Codex on the user's computer
@@ -388,13 +388,13 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (304 passing: 146 rules-engine, 41 ai-checks, 98 api, 19 extension)
+# All tests (355 passing: 158 rules-engine, 51 ai-checks, 103 api, 43 extension)
 pnpm test
 
 # Local AI helper (7 tests, no install needed)
 node --test tools/local-ai/host.test.mjs
 
-# Rules engine only (146 tests)
+# Rules engine only (158 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers
@@ -418,7 +418,7 @@ pnpm typecheck
 | Extension | React 19, Vite, Manifest V3, Shadow DOM |
 | API | Next.js 15, Vercel Serverless |
 | Database | Prisma 6, PostgreSQL (Neon) |
-| AI | Anthropic Claude (Haiku 4.5 for speed, Sonnet 4.6 for ideas) |
+| AI | Anthropic Claude (Haiku 5.5) |
 | Monorepo | Turborepo, pnpm |
 | Language | TypeScript (strict) |
 

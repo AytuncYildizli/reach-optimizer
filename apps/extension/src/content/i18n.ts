@@ -54,6 +54,7 @@ const en = {
   needKey: 'Choose an AI in the extension popup, under Settings, to use this.',
   localSignedOut: 'The AI program on your computer is not signed in. Open it in a terminal, sign in, then try again.',
   localNoAnswer: 'The AI program on your computer did not answer. Test it in the extension popup, under Settings.',
+  aiNoAnswer: 'Claude gave no usable answer. Try again, or test your key in the extension popup, under Settings.',
   firstReply: 'Write first reply',
   firstReplyHint: 'Copied! Post your tweet first, then paste this as your first reply:',
   // Forecast
@@ -127,6 +128,7 @@ const ui: Record<Locale, Record<UiKey, string>> = {
     needKey: 'Bunu kullanmak için uzantının Settings sekmesinden bir AI seç.',
     localSignedOut: 'Bilgisayarındaki AI programında giriş yapılmamış. Terminalde açıp giriş yap, sonra tekrar dene.',
     localNoAnswer: 'Bilgisayarındaki AI programı cevap vermedi. Uzantının Settings sekmesinden test et.',
+    aiNoAnswer: 'Claude işe yarar bir cevap vermedi. Tekrar dene ya da uzantının Settings sekmesinden anahtarını test et.',
     firstReply: 'İlk yanıtı yaz',
     firstReplyHint: 'Kopyalandı! Önce tweetini at, sonra bunu ilk yanıt olarak yapıştır:',
     reachForecast: 'Erişim tahmini',

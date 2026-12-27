@@ -5,6 +5,7 @@
 
 import { ScoreEngine } from "@reach/rules-engine";
 import type { TweetInput } from "@reach/shared-types";
+import { postSeen } from "./post-tracker";
 
 const engine = new ScoreEngine();
 
@@ -44,7 +45,7 @@ function normalizeForMatch(text: string): string {
 }
 
 /**
- * Called by post-tracker when user posts a tweet.
+ * Called when a draft shows up as a post.
  * Locks the score so X-Ray shows the exact same number as the overlay.
  */
 export function lockPostedScore(text: string, score: number): void {
@@ -94,13 +95,15 @@ function actionBarFor(tweet: HTMLElement): HTMLElement | null {
   return null;
 }
 
-function extractTweetText(tweetEl: HTMLElement): string | null {
+function tweetText(tweetEl: HTMLElement): string {
   const textEl = ownElement(tweetEl, '[data-testid="tweetText"]')
     ?? ownElement(tweetEl, 'div[dir="auto"][lang]');
-  if (!textEl) return null;
-  const text = textEl.innerText.trim();
-  if (!text || text.length < 5) return null;
-  return text;
+  return textEl?.innerText.trim() ?? '';
+}
+
+function postLink(tweetEl: HTMLElement): string | null | undefined {
+  return tweetEl.closest<HTMLElement>('[role="article"][data-href]')?.dataset.href
+    ?? ownElement(tweetEl, 'a[href*="/status/"] time')?.closest('a')?.getAttribute('href');
 }
 
 /**
@@ -196,9 +199,10 @@ function createScorePill(score: number, _tier: string): HTMLElement {
  */
 function scoreTweet(tweetEl: HTMLElement): void {
   const previous = scoredTweets.get(tweetEl);
-  const text = extractTweetText(tweetEl);
+  const text = tweetText(tweetEl);
+  postSeen(postLink(tweetEl), text, tweetEl);
   const actionBar = actionBarFor(tweetEl);
-  if (!text || !actionBar) {
+  if (text.length < 5 || !actionBar) {
     previous?.pill.remove();
     scoredTweets.delete(tweetEl);
     return;
@@ -276,7 +280,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
 /**
  * Scan visible tweets and score them.
  */
-function scanTimeline(): void {
+export function scanTimeline(): void {
   const tweets = document.querySelectorAll<HTMLElement>(
     'article[data-testid="tweet"], [role="article"][data-href*="/status/"] > article'
   );
