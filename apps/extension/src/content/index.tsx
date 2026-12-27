@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { AnalysisResult, ScoreTier, TweetInput } from "@reach/shared-types";
-import { ComposerDetector, composerScope, placeOverlay } from "./composer-detector";
+import { ComposerDetector, composerScope, isReplyEditor, placeOverlay } from "./composer-detector";
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
 import { draftLeftComposer, setupPostTracker, type OwnPost } from "./post-tracker";
 import { getPostsToday, incrementPostsToday, primePostsToday } from "./posts-today";
@@ -40,6 +40,7 @@ let latestScore = 0;
 let latestInput: TweetInput | null = null;
 let latestStartedAt = 0;
 let latestEditedAt = 0;
+let latestIsReply = false;
 let latestPredictedReach = 0;
 let latestHasMedia = false;
 let latestMediaType: 'image' | 'video' | 'gif' | 'poll' | undefined;
@@ -351,6 +352,7 @@ function onDraftLeft(text: string): void {
       text,
       score: latestScore,
       predictedReach: latestPredictedReach,
+      isReply: latestIsReply,
       startedAt: latestStartedAt,
       editedAt: latestEditedAt,
     });
@@ -361,6 +363,8 @@ function onDraftLeft(text: string): void {
       text,
       score: engine.evaluate({ ...input, text }).score,
       predictedReach: 0,
+      // Without a score nobody looked where it was written. Keep it out of the reach model.
+      isReply: latestInput ? latestIsReply : true,
       startedAt: latestInput ? latestStartedAt : Date.now() - 1000,
       editedAt: Date.now(),
     });
@@ -369,13 +373,23 @@ function onDraftLeft(text: string): void {
   scanTimeline();
 }
 
+// X makes the posts of a thread one after another, each within seconds of the last.
+const THREAD_GAP_MS = 10_000;
+let lastPostAt = 0;
+
 async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
   // X-Ray shows this post with the score the panel showed.
-  lockPostedScore(draft.text, draft.score);
+  lockPostedScore(url, draft.score);
+  // The first post of a thread stands for all of it.
+  const isThreadPart = Math.abs(postedAt.getTime() - lastPostAt) < THREAD_GAP_MS;
+  lastPostAt = postedAt.getTime();
+  if (isThreadPart) return;
   try {
     // The counter runs per UTC day.
     const today = new Date().toISOString().slice(0, 10);
     if (postedAt.toISOString().startsWith(today)) void incrementPostsToday();
+    // The server learns the author's usual reach from these. A reply reaches far fewer people.
+    if (draft.isReply) return;
     // Only signed-in users opted into server tracking. Signed-out users stay
     // local: the tweet text never leaves the device.
     const { authToken } = await chrome.storage.local.get("authToken");
@@ -405,6 +419,7 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string, fina
   if (!composerEl || !text) {
     if (finalText) onDraftLeft(finalText);
     latestInput = null;
+    latestPredictedReach = 0;
     if (setGlobalAnalysis) setGlobalAnalysis(null);
     if (setGlobalCurrentText) setGlobalCurrentText("");
     latestText = "";
@@ -551,6 +566,7 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string, fina
   latestText = text;
   latestScore = result.score;
   latestEditedAt = Date.now();
+  latestIsReply = isReplyEditor(composerEl);
   latestHasMedia = hasMedia;
   latestMediaType = media.mediaType;
   latestIsQuoteTweet = quote.isQuoteTweet;

@@ -17,7 +17,7 @@
   <div role="group"><button data-testid="reply"></button></div>
 </article>
 <script type="module">
-  import { ComposerDetector, composerScope, placeOverlay } from '../src/content/composer-detector.ts';
+  import { ComposerDetector, composerScope, isReplyEditor, placeOverlay } from '../src/content/composer-detector.ts';
   import { lockPostedScore, setupXRayMode } from '../src/content/xray-mode.ts';
 
   const results = document.querySelector('#results');
@@ -103,10 +103,19 @@
 
   // Let the observer drain the pill insertion before changing only a text node.
   await settle();
-  lockPostedScore('Reused card', 0);
+  const row = document.createElement('div');
+  row.setAttribute('role', 'article');
+  row.dataset.href = '/someone/status/2000000000000000001';
+  card.replaceWith(row);
+  row.append(card);
+  lockPostedScore('https://x.com/someone/status/2000000000000000001', 0);
   text.firstChild.data = 'Reused card';
   await settle();
   check(card.querySelector(pill)?.textContent === '0', 'reused card honors locked score zero');
+  row.dataset.href = '/other/status/2000000000000000002';
+  text.append(' ');
+  await settle();
+  check(card.querySelector(pill) && card.querySelector(pill).textContent !== '0', 'the same words by someone else get their own score');
   home.value = 'Sent';
   home.dispatchEvent(new Event('input'));
   await settle();
@@ -154,15 +163,18 @@
   setupPostTracker(post => own.push(post));
   const idAt = ms => String(BigInt(ms - 1288834974657) << 22n);
   const now = Date.now();
-  function newPost(href, words) {
+  // X shows a page preview, whose links go through t.co, in place of a link at the end.
+  const preview = '<a href="https://t.co/abc">A report</a><a href="https://t.co/abc">From example.com</a>';
+  function newPost(href, words, below = '') {
     const post = document.createElement('div');
     post.setAttribute('role', 'article');
     post.dataset.href = href;
     post.innerHTML = '<article role="none"><div dir="auto" lang="en"></div><div role="group"><div data-engagement-action="reply"></div></div></article>';
     post.querySelector('[lang]').textContent = words;
+    post.querySelector('[lang]').insertAdjacentHTML('afterend', below);
     document.body.append(post);
   }
-  const draft = words => ({ text: words, score: 61, predictedReach: 0, startedAt: now, editedAt: now });
+  const draft = words => ({ text: words, score: 61, predictedReach: 0, isReply: false, startedAt: now, editedAt: now });
   const long = 'We cut onboarding from nine days to two by deleting steps nobody could explain to us. '.repeat(4);
   draftLeftComposer(draft('Shipping beats planning 🚀 most weeks'));
   draftLeftComposer(draft('Full numbers here: https://example.com/a/very/long/report'));
@@ -198,9 +210,12 @@
   draftLeftComposer(draft('https://www.example.org/report Full numbers are available here'));
   draftLeftComposer(draft('The whole story is here https://example.net/story'));
   newPost('/example/status/' + idAt(now + 8000), 'example.org/report Full numbers are available here');
-  newPost('/example/status/' + idAt(now + 9000), 'The whole story is here');
+  newPost('/example/status/' + idAt(now + 8500), 'The whole story is here');
   await settle();
-  check(own.length === 3, 'match a post that starts with a link, and one whose link became a card');
+  check(own.length === 2, 'match a post that starts with a link, and never a post without the link');
+  newPost('/example/status/' + idAt(now + 9000), 'The whole story is here', preview);
+  await settle();
+  check(own.length === 3, 'match a post whose link became a preview');
   own.length = 0;
   newPost('/example/status/' + idAt(Date.now() - 30000), 'This one was on the page before');
   await settle();
@@ -222,9 +237,46 @@
   newPost('/example/status/' + idAt(now + 30000), '');
   await settle();
   check(own.length === 0, 'a link draft does not claim a picture post');
-  newPost('/example/status/' + idAt(now + 31000), '');
-  document.body.lastElementChild.querySelector('article').append('From example.com');
+  newPost('/example/status/' + idAt(now + 31000), '', preview);
   await settle();
   check(own.length === 1, 'match a post that is only a link card');
+
+  // Long posts, and where a draft is written.
+  own.length = 0;
+  const longer = 'Our queue was full of retries that nobody had asked for, so we counted them for a week. '.repeat(4);
+  draftLeftComposer(draft(longer));
+  newPost('/example/status/' + idAt(now + 32000), '');
+  document.body.lastElementChild.querySelector('[lang]').innerHTML = longer.slice(0, 260) + ' <button>Show more</button>';
+  await settle();
+  check(own.length === 1, 'match a long post without its Show more button');
+  const dialog = document.createElement('div');
+  dialog.setAttribute('role', 'dialog');
+  dialog.innerHTML = '<div data-composer="v2"><textarea></textarea></div>';
+  document.body.append(dialog);
+  const box = dialog.querySelector('textarea');
+  check(!isReplyEditor(box), 'a dialog with only a text box writes a post');
+  box.after(document.createElement('article'));
+  check(!isReplyEditor(box), 'a quoted post below the text box is no reply');
+  dialog.prepend(document.createElement('article'));
+  check(isReplyEditor(box), 'a dialog with a post above the text box writes a reply');
+  dialog.remove();
+  const left = [];
+  const third = new ComposerDetector((_editor, _text, finalText) => { if (finalText) left.push(finalText); });
+  document.body.append(inline);
+  home.value = 'Half a thought';
+  legacy.remove();
+  third.start();
+  await settle();
+  document.body.append(dialog);
+  box.focus();
+  await settle();
+  check(left.length === 0, 'a draft behind a dialog has not left');
+  box.value = 'Written in the dialog';
+  box.dispatchEvent(new Event('input'));
+  await settle();
+  dialog.remove();
+  await settle();
+  check(left.join() === 'Written in the dialog', 'a draft in a closed dialog has left');
+  third.stop();
   results.textContent = [...checks, 'Done'].join('\n');
 </script>
