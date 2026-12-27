@@ -28,7 +28,7 @@ function show(who: string, id: string, text: string, below?: Below): void {
 }
 
 function draftLeft(text: string, times: Partial<Draft> = {}): void {
-  tracker.draftLeftComposer({ text, score: 70, predictedReach: 0, isReply: false, startedAt: Date.now() - 5000, editedAt: Date.now(), ...times });
+  tracker.draftLeftComposer({ text, score: 70, predictedReach: 0, kind: 'post', startedAt: Date.now() - 5000, editedAt: Date.now(), ...times });
 }
 
 beforeEach(async () => {

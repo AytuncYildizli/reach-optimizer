@@ -7,12 +7,13 @@
  * another post's page it holds the ID of the post being replied to.
  */
 
+import type { DraftKind } from './composer-detector';
+
 export interface Draft {
   text: string;
   score: number;
   predictedReach: number;
-  /** An answer to a post, also to one of the author's own. */
-  isReply: boolean;
+  kind: DraftKind;
   /** When the empty composer got its first text, and the last edit (ms). */
   startedAt: number;
   editedAt: number;
