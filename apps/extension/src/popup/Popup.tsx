@@ -415,7 +415,7 @@ function SettingsTab() {
         borderRadius: 8, padding: 8, marginBottom: 12,
       }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: mode === 'byok' ? '#00754d' : '#8a6d00' }}>
-          {mode === 'byok' ? 'AI Enabled (Your Key)' : 'Local Only (22 Signals)'}
+          {mode === 'byok' ? 'AI Enabled (Your Key)' : 'Local Only (25 Signals)'}
         </div>
         <div style={{ fontSize: 10, color: mode === 'byok' ? '#00754d' : '#8a6d00', lineHeight: 1.4 }}>
           {mode === 'byok'
@@ -688,7 +688,7 @@ export function Popup() {
             </div>
             <div style={{ fontSize: 11, color: '#555', lineHeight: 1.6 }}>
               {'\u2705'} Real-time Reach Score (0-100)<br/>
-              {'\u2705'} 22-signal breakdown: Engagement, Curiosity, Dwell, Risk<br/>
+              {'\u2705'} 25-signal breakdown: Engagement, Curiosity, Dwell, Risk<br/>
               {'\u2705'} Reach Forecast with What-If Scenarios<br/>
               {'\u2705'} X-Ray Mode (score every tweet on timeline)<br/>
               {'\u{1F511}'} Add your Anthropic key in Settings for AI features
