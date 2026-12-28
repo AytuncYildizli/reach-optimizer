@@ -95,6 +95,13 @@ describe('parseSuggestions', () => {
     expect(parseSuggestions(reply, { minLength: 11, maxLength: 280 })).toEqual([shortest, longest]);
   });
 
+  it('counts the longest suggestion like X does', () => {
+    const link = 'https://example.com/report.'; // 23 and a full stop
+    const fits = ['長'.repeat(140), `Read https://example.com/${'a'.repeat(300)}`, `${'x'.repeat(255)} ${link}`];
+    const reply = JSON.stringify({ suggestions: ['長'.repeat(141), `${'x'.repeat(256)} ${link}`, ...fits] });
+    expect(parseSuggestions(reply, { maxLength: 280 })).toEqual(fits);
+  });
+
   it('stops at maxItems', () => {
     const reply = JSON.stringify({ suggestions: ['a', 'b', 'c', 'd'] });
     expect(parseSuggestions(reply, { maxItems: 2 })).toEqual(['a', 'b']);

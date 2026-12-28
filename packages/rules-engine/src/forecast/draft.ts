@@ -1,6 +1,6 @@
 import type { ReachForecast, ReachModelSnapshot, WhatIfScenario } from '@reach/shared-types';
 import type { FittedTargetModel } from '@reach/shared-types';
-import { buildFeatureRecord, guessLang, scorePost } from './features';
+import { SCORING_CONTRACT, buildFeatureRecord, guessLang, scorePost } from './features';
 
 export interface DraftInput {
   text: string;
@@ -118,12 +118,15 @@ function formatWhen(date: Date, timeZone: string): string {
  */
 export function forecastDraft(input: DraftInput): ReachForecast {
   const model = input.model;
-  if (!model || model.version !== 1 || model.status !== 'calibrated' || !model.impressions) {
+  if (!model || model.status !== 'calibrated' || !model.impressions) {
     return uncalibrated(
       model?.reason ||
         'Uncalibrated. A reach number is shown only after your own posts beat your usual reach on held-out history.',
       model?.modeledPosts ?? 0,
     );
+  }
+  if (model.version !== 2 || model.scoringContract !== SCORING_CONTRACT) {
+    return uncalibrated('This forecast was fitted on different scoring rules. It comes back after the next daily fit, once the extension and the server are both up to date.', model.modeledPosts);
   }
   if (input.text.trim().length < 3) {
     return uncalibrated('Not enough text to score.', model.modeledPosts);

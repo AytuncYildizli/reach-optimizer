@@ -374,7 +374,7 @@ describe('v4.2 read-through alignment', () => {
       expect.arrayContaining(['concrete_specifics', 'scannable_structure']),
     );
     expect(specific.score).toBeGreaterThan(vague.score);
-    expect(specific.max).toBe(8);
+    expect(specific.max).toBe(10);
   });
 
   it('cont_click_dwell_time rewards specific links and withholds credit from bait links', () => {
@@ -457,8 +457,8 @@ describe('v4.2 read-through alignment', () => {
     expect(r.firedRules).not.toContain('hook_without_payoff');
   });
 
-  it('not_interested penalty can reach -12', () => {
-    expect(predictNotInterested(ctx({ text: 'ok' })).max).toBe(-12);
+  it('not_interested penalty can reach -14', () => {
+    expect(predictNotInterested(ctx({ text: 'ok' })).max).toBe(-14);
   });
 });
 

@@ -14,12 +14,12 @@
 
 ---
 
-ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **uncalibrated** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
+ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **Not yet** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
 
 ```
 You type a tweet.
 ReachOS scores the checklist as you type.
-Until your history beats your usual reach, the forecast says "uncalibrated".
+Until a forecast beats your usual reach, it says "Not yet".
 ```
 
 > **v4.0 (May 2026):** ReachOS realigned to xAI's published Phoenix-era algorithm. Outbound links are no longer penalized; instead, descriptive link anchors with a curiosity gap drive the new `click` signal. See [CHANGELOG.md](CHANGELOG.md) for the full migration notes.
@@ -29,6 +29,8 @@ Until your history beats your usual reach, the forecast says "uncalibrated".
 ### Score Overlay + Reach Forecast
 Real-time 0-100 score as you type in the X.com composer. Signal bars grouped into 4 buckets — Engagement, Curiosity, Dwell, Risk — summing 25 signal predictors. Reach Forecast shows an interval only when a per-account model beats that account's rolling median on newer posts. Otherwise it stays uncalibrated.
 
+The panel is in English or Turkish. It follows X's display language; to pick one yourself, open the extension popup and go to Settings. The scoring rules only read English for now, so the panel says when a draft in another language gets a less accurate score.
+
 ![Score Overlay with Reach Forecast](docs/screenshots/overlay-score-forecast.png)
 
 ### X-Ray Mode
@@ -37,10 +39,10 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 ![X-Ray Mode](docs/screenshots/xray-mode.png)
 
 ### AI-Powered Analysis (BYOK)
-- **AI Slop Detection** - Flags AI-sounding language (28 weighted patterns + Claude verification)
+- **AI Slop Detection** - Says whether a post reads like AI wrote it, quotes the words that do it, and says what to change
 - **Hook Quality Assessment** - 6-dimension analysis of your opening line
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
-- **Self-Reply Generator** - Creates a self-reply to kickstart conversation (150x algorithm boost)
+- **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
 ### Smart Signals
 - **Trending Alignment** - Detects when your tweet matches trending topics (+5 bonus)
@@ -64,7 +66,7 @@ Post tweet → Save prediction → Fetch real metrics (15min)
 
 ### Scoring Engine (25 Signals)
 
-ReachOS v4.2 mirrors the 22 signals scored by `home-mixer/scorers/ranking_scorer.rs` in `xai-org/x-algorithm`, plus 3 ReachOS-original predictors covering ad-disclosure, daily post-frequency decay, and microniche topical consistency. Each signal has its own predictor file in [`packages/rules-engine/src/signals/`](packages/rules-engine/src/signals/) — and every xAI signal name matches the Rust source exactly. A reach number is a per-account model judged on newer posts; if it does not beat that account's rolling median, the forecast stays uncalibrated and the checklist is the output.
+ReachOS v4.3 mirrors the 22 signals scored by `home-mixer/scorers/ranking_scorer.rs` in `xai-org/x-algorithm`, plus 3 ReachOS-original predictors covering ad-disclosure, daily post-frequency decay, and microniche topical consistency. Each signal has its own predictor file in [`packages/rules-engine/src/signals/`](packages/rules-engine/src/signals/) — and every xAI signal name matches the Rust source exactly. A reach number is a per-account model judged on newer posts; if it does not beat that account's rolling median, the forecast stays uncalibrated and the checklist is the output.
 
 | Bucket | Signals | What it predicts |
 |--------|---------|------------------|
@@ -73,26 +75,36 @@ ReachOS v4.2 mirrors the 22 signals scored by `home-mixer/scorers/ranking_scorer
 | **Dwell** | dwell, cont_dwell_time, cont_click_dwell_time | Reader stays vs. scrolls past |
 | **Risk** | not_dwelled, not_interested, block_author, mute_author, report | Negative actions X scores as soft/hard penalties |
 
-Base score 30 + Σ positive signal predictors (max 95) + Σ negative signal predictors (min −50), clamped to 0–100. Five signals are **conditional**: `photo_expand` (needs image), `vqv` (needs video), `cont_click_dwell_time` (needs clickable content), `quoted_click` / `quoted_vqv` (need quote-tweet).
+Base score 30 + Σ positive signal predictors (max 110) + Σ negative signal predictors (min −68), clamped to 0–100. Five signals are **conditional**: `photo_expand` (needs image), `vqv` (needs video), `cont_click_dwell_time` (needs clickable content), `quoted_click` / `quoted_vqv` (need quote-tweet).
 
-### Key signal weights (mirror of `ranking_scorer.rs`)
+### Key signal weights
 
-| Signal | Max points | Why this weight |
-|--------|-----------|-----------------|
-| `reply` | +12 | X's king positive signal (confirmed ~27× like in 2023 leak; retained in May 2026) |
-| `click` | +8 | **Replaces v3's link penalty.** X scores URL clicks as a positive engagement |
-| `dwell` | +8 | Single-view dwell, scored independently of `cont_dwell_time` |
-| `favorite` | +7 | Likes — broad signal but lower per-action than reply |
-| `profile_click` | +7 | Curiosity → follow funnel |
-| `retweet` | +7 | Quotable, succinct content |
-| `share_via_dm` | +6 | NEW in May 2026: DM-share scored as its own signal |
-| `quote` | +6 | Quote-tweet-worthiness (contrarian claims drive this) |
-| `share` | +5 | Generic broadcast share |
-| `follow_author` | +5 | Follow conversion |
-| `photo_expand` | +4 | Conditional on image attached |
-| `vqv` | +4 | Conditional on video attached |
-| `not_dwelled` | −12 | Scroll-past risk |
-| `report` | −15 | Hardest negative (mirrors ~−738× like in 2023 leak) |
+Budgets follow the default weights in `home-mixer/params/param.rs`, which the live `vm-ranker` service uses unchanged since its 2026-12-14 sync. Last calibrated against xai-org/x-algorithm `613091d` (2026-12-15).
+
+| Signal | Max points | X weight (`param.rs`) |
+|--------|-----------|-----------------------|
+| `reply` | +12 | 5.0 (about 7× a like at 0.708) |
+| `dwell` | +10 | 0.05 |
+| `cont_dwell_time` | +10 | 0.0075 per second |
+| `quote` | +8 | 7.0, up from 5.0 in Oct 2026 |
+| `favorite` | +7 | 0.708 |
+| `retweet` | +7 | 1.0 |
+| `profile_click` | +7 | 0 directly; profile visit seconds 0.01 in vm-ranker |
+| `share_via_dm` | +6 | 5.0 |
+| `cont_click_dwell_time` | +6 | 0.385 |
+| `share` | +5 | 2.118 |
+| `follow_author` | +5 | 4.0 |
+| `share_via_copy_link` | +4 | 20.0 |
+| `click` | +4 | 0.274 |
+| `photo_expand` | +4 | 0.05, needs an image |
+| `vqv` | +3 | 0, needs a video |
+| `not_dwelled` | −6 | −0.02 |
+| `not_interested` | −14 | −61.8, down from −52.3 in Oct 2026 |
+| `report` | −15 | −234, the heaviest weight |
+
+Point budgets are not proportional to X's weights. A budget also reflects how much a draft's text can move that prediction.
+
+**Engagement bait.** X labels posts that ask for engagement outright (`PROMOTES_REPLIES`, `PROMOTES_SHARES`, `PROMOTES_CLICKS`), and vm-ranker then drops those heads. ReachOS does the same in [`engagement-bait.ts`](packages/rules-engine/src/signals/engagement-bait.ts): "comment below" or "reply YES and I'll…" zeroes reply, click and click-dwell; "RT if" or "send this to a friend" zeroes the three share heads; "click here" or "link in bio" zeroes click and click-dwell. X's classifier prompt is not public, so ReachOS only catches explicit asks.
 
 > What's **removed** from v3.0: outbound-link penalty, 3+ hashtag penalty, unknown-language penalty, competitor-mention penalty. None have any visible representation in X's May-2026 published code.
 
@@ -134,7 +146,7 @@ pnpm --filter @reach/rules-engine backtest -- --snapshots snapshots.json
 pnpm --filter @reach/rules-engine backtest -- a.json b.json --study --timezone Europe/Istanbul
 ```
 
-`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
+`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on different scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit, once the extension and the server are both up to date. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
 
 ### Draftroom score
 
@@ -310,11 +322,11 @@ reach-optimizer/
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 75 tests
+│   │   └── src/__tests__/      # 165 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
-│   │   └── src/__tests__/      # 13 tests
+│   │   └── src/__tests__/      # 165 tests
 │   └── shared-types/           # TypeScript types for all packages
 ├── docs/
 │   └── prd-self-learning-reach-engine.md
@@ -357,10 +369,10 @@ reach-optimizer/
 ## Running Tests
 
 ```bash
-# All tests (287 passing: 129 rules-engine, 41 ai-checks, 98 api, 19 extension)
+# All tests (402 passing: 165 rules-engine, 52 ai-checks, 106 api, 79 extension)
 pnpm test
 
-# Rules engine only (129 tests)
+# Rules engine only (165 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers
@@ -384,7 +396,7 @@ pnpm typecheck
 | Extension | React 19, Vite, Manifest V3, Shadow DOM |
 | API | Next.js 15, Vercel Serverless |
 | Database | Prisma 6, PostgreSQL (Neon) |
-| AI | Anthropic Claude (Haiku 4.5 for speed, Sonnet 4.6 for ideas) |
+| AI | Anthropic Claude (Haiku 5.5) |
 | Monorepo | Turborepo, pnpm |
 | Language | TypeScript (strict) |
 

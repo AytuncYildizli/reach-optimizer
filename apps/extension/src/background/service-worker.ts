@@ -1,4 +1,9 @@
+import { CLAUDE_REQUEST, claudeText } from "@reach/shared-types";
+
 const DEFAULT_API_BASE = "https://reach-optimizer.vercel.app";
+
+// Without a limit the panel waits until Chrome stops this worker. The server's own limit is 60 seconds.
+const ANSWER_TIMEOUT_MS = 70_000;
 
 type MessageType =
   | "GET_AUTH_TOKEN" | "SET_AUTH_TOKEN"
@@ -27,9 +32,6 @@ interface Message {
   // DIRECT_ANTHROPIC fields
   systemPrompt?: string;
   userPrompt?: string;
-  model?: string;
-  maxTokens?: number;
-  temperature?: number;
   /** Override the stored Anthropic key (used by Settings "Test Key" so users
    * can validate a newly-typed key before saving it). */
   apiKeyOverride?: string;
@@ -63,7 +65,13 @@ chrome.runtime.onMessage.addListener(
         return true;
 
       case "UPDATE_BADGE": {
-        const score = (message as { type: string; score: number }).score;
+        const score = (message as { type: string; score: number | null }).score;
+        // Without a draft there is no number to show.
+        if (score === null) {
+          chrome.action.setBadgeText({ text: "" });
+          sendResponse({ success: true });
+          return true;
+        }
         const color =
           score >= 86
             ? "#1d9bf0"
@@ -120,7 +128,7 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
   // here so users can validate before saving). Fall back to stored key.
   const apiKey = message.apiKeyOverride?.trim() || (await getAnthropicKey());
   if (!apiKey) {
-    return { ok: false, error: "No Anthropic API key configured. Add your key in Settings." };
+    return { ok: false, noKey: true, error: "No Anthropic API key configured. Add your key in Settings." };
   }
 
   try {
@@ -136,12 +144,11 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
         "anthropic-dangerous-direct-browser-access": "true",
       },
       body: JSON.stringify({
-        model: message.model || "claude-haiku-4-5-20251001",
-        max_tokens: message.maxTokens || 1024,
-        temperature: message.temperature ?? 0.3,
+        ...CLAUDE_REQUEST,
         system: message.systemPrompt || "",
         messages: [{ role: "user", content: message.userPrompt || "" }],
       }),
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -150,11 +157,36 @@ async function handleDirectAnthropic(message: Message): Promise<unknown> {
     }
 
     const data = await response.json();
-    const text = data.content?.[0]?.text ?? "";
-    return { ok: true, data: { text } };
+    const text = claudeText(data);
+    return text ? { ok: true, data: { text } } : { ok: false, error: `Claude gave no answer (${data.stop_reason})` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
+}
+
+/** The session token, or nothing when there is none or it has run out. */
+async function sessionToken(): Promise<string | undefined> {
+  const { authToken } = await chrome.storage.local.get("authToken");
+  if (typeof authToken !== "string" || !authToken) return undefined;
+  if (!hasExpired(authToken)) return authToken;
+  await forgetSession(authToken);
+  return undefined;
+}
+
+/** Whether a token says it has run out. One that cannot be read is left for the server to judge. */
+function hasExpired(token: string): boolean {
+  try {
+    const payload = token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/** Signs out, unless a new session was started in the meantime. */
+async function forgetSession(token: string): Promise<void> {
+  const { authToken } = await chrome.storage.local.get("authToken");
+  if (authToken === token) await chrome.storage.local.remove(["authToken", "userInfo"]);
 }
 
 async function handleApiRequest(
@@ -163,14 +195,11 @@ async function handleApiRequest(
   body?: unknown
 ): Promise<unknown> {
   try {
-    const apiBase = await getApiBase();
-    const result = await chrome.storage.local.get("authToken");
-    const token = result.authToken as string | undefined;
+    const token = await sessionToken();
 
-    // The privacy policy says nothing a signed-out user types reaches the
-    // server. Every route that takes a body needs a sign-in, so answer as the
-    // server would, without sending the body.
-    if (body !== undefined && !token) {
+    // The privacy policy says the server receives nothing at all from users who
+    // are not signed in, so answer as the server would, without asking it.
+    if (!token) {
       return {
         ok: false,
         status: 401,
@@ -178,19 +207,13 @@ async function handleApiRequest(
       };
     }
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const response = await fetch(`${apiBase}${endpoint}`, {
+    const response = await fetch(`${await getApiBase()}${endpoint}`, {
       method,
-      headers,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
     });
+    if (response.status === 401) await forgetSession(token);
 
     const data = await response.json();
     return { ok: response.ok, status: response.status, data };

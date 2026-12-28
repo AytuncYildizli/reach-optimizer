@@ -48,7 +48,10 @@ export interface TargetValidation {
 }
 
 export interface ReachModelSnapshot {
-  version: 1;
+  /** 2 since a model names its scoring rules. Older extensions accept only 1, so they never use a model fitted on newer rules. */
+  version: 2;
+  /** SCORING_CONTRACT at fit time. Missing on models saved before it existed. */
+  scoringContract?: number;
   status: 'calibrated' | 'uncalibrated';
   reason: string;
   trainedAt: string;

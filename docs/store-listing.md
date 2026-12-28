@@ -8,33 +8,31 @@ CWS limits: 132 char manifest description (set in `apps/extension/manifest.json`
 
 ## Detailed description (paste into CWS dashboard)
 
-_Saved in the dashboard with the v4.2.1 package on 2026-10-28._
+_Saved in the dashboard with the v4.3.0 package and submitted for review on 2026-12-15._
 
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm, predicts your reach, and shows you exactly how to improve it. BYOK (Bring Your Own Keys), fully self-hostable.
+Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm and shows you exactly how to improve them. BYOK (Bring Your Own Keys), fully self-hostable.
 
---- NEW IN v4.2: TIME SPENT & READ-THROUGH ---
+--- NEW IN v4.3: ENGAGEMENT BAIT & THE DECEMBER WEIGHTS ---
 
-X's ranking now rewards posts people actually stop on and read to the end. Its published weights for dwell time and post-click time spent went up, while raw clicks and video views went down. ReachOS v4.2 follows that shift:
+Engagement Bait Check: X now labels posts that ask for engagement outright and stops counting those predictions. "Comment below" or "reply YES and I'll send it" means predicted replies and clicks no longer count. "RT if" or "send this to a friend" means predicted shares no longer count. "Click here" or "link in bio" means predicted clicks no longer count. ReachOS zeroes the same signals and tells you which phrase did it.
 
-Read-Through Scoring: Rewards posts that land a takeaway on the final line ("The lesson:", "Bottom line", "Result:"), so readers who reach the end get a payoff.
+Updated to X's December weights: quotes are worth more (5 to 7), "not interested" costs more (-52 to -62), and time spent reading counts a bit more.
 
-Dwell Signals +60%: The Dwell bucket grows from 15 to 24 points. Concrete numbers, scannable lists and a second-paragraph payoff all add time spent.
+Works on X's new layout: the score panel and X-Ray badges are back on the redesigned composer, the compose dialog and timeline posts.
 
-Hook Without Payoff Warning: Flags curiosity hooks ("nobody tells you...", "you won't believe...") that your post never pays off. Readers bail before the end.
+Honest forecast: a reach number appears only when a model fit on your own posts beats your usual reach. Otherwise it says "Uncalibrated".
 
-Better Links: A link scores well when the value behind it is specific (a number, a case study), not when it's bait. X now counts the seconds spent after the click, not the click itself.
-
-Rebalanced to X's published weights: smaller video and click credit, a stronger "not interested" penalty.
+Turkish interface: proper Turkish characters throughout.
 
 --- CORE FEATURES ---
 
 Score Overlay: A live 0-100 Reach Score appears on X.com as you type. Bucket bars (Engagement, Curiosity, Dwell, Risk) update in real time.
 
-Reach Forecast: Predicts how many impressions your tweet will get. Shows reply probability, bookmark chance, and viral breakout percentage.
+Reach Forecast (signed in): ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Otherwise it says "Uncalibrated" and the score checklist is your guide.
 
-What-If Scenarios: See what happens if you add an image (+35%), post at peak time (+25%), align with a trending topic (+15%), add a video (+15%), or add a curiosity gap before your link (+18%). Click to apply.
+What-If Scenarios: When your forecast is calibrated, see how adding an image or video, or posting at a better hour, moves your predicted range. The numbers come from your own posts, not a fixed table.
 
 X-Ray Mode: Scores every tweet on your timeline as you scroll. Color-coded pills (red to purple) show reach potential at a glance. See what works and what doesn't.
 
@@ -62,15 +60,15 @@ BYOK (Bring Your Own Keys): Deploy your own API server or use the hosted instanc
 
 1. Install ReachOS and open X.com
 2. Start composing a tweet - the score appears instantly
-3. Check the Reach Forecast to see predicted impressions
-4. Use What-If Scenarios to optimize before posting
+3. Fix what the checklist flags, such as engagement bait
+4. Sign in so ReachOS can learn from your posts and calibrate your forecast
 5. Browse your timeline with X-Ray Mode to learn what works
 
 --- BACKED BY THE SOURCE ---
 
-25 signal predictors, 71 tests. Every signal maps to a prediction head in xAI's open-sourced X algorithm (github.com/xai-org/x-algorithm), and point budgets follow the default weights X publishes in that repo.
+25 signal predictors, 137 tests. Every signal maps to a prediction head in xAI's open-sourced X algorithm (github.com/xai-org/x-algorithm), and point budgets follow the default weights X publishes in that repo.
 
-From X's published weights (October 2026): a reply is worth about 7.5x a like, a quote about 7.5x, a DM share about 7.5x. Copy-link shares carry the highest per-action weight. "Not interested", mute and block are heavy penalties, and a report is the heaviest at -234. Links are not penalized: clicks and time spent after the click are positive signals.
+From X's published weights (December 2026): a reply is worth about 7x a like, a quote about 10x, a DM share about 7x. Copy-link shares carry the highest per-action weight. "Not interested", mute and block are heavy penalties, and a report is the heaviest at -234. Links are not penalized: clicks and time spent after the click are positive signals.
 
 Open source: github.com/AytuncYildizli/reach-optimizer
 

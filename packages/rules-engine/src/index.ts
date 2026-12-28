@@ -25,6 +25,8 @@ export type {
   TrainAccountResult,
 } from './forecast';
 export { buildContext } from './context';
+export { buildTimingData } from './timing';
+export { SCORING_CONTRACT } from './forecast/features';
 export { runAllSignals, signalPredictors } from './signals';
 export type { SignalPredictor } from './signals';
 export { default as weights } from './config/weights.json';

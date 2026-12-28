@@ -97,7 +97,15 @@ export interface SignalScore {
   suggestion?: string;
   /** Points added (or removed) by learned per-user weights, already included in `score`. */
   learnedAdjustment?: number;
+  /**
+   * Set when the post asks for this engagement outright. X's ranker then drops
+   * the head (PROMOTES_REPLIES / _SHARES / _CLICKS labels), so the score is 0.
+   */
+  excludedBy?: EngagementBaitKind;
 }
+
+/** Mirrors X's PROMOTES_REPLIES, PROMOTES_SHARES and PROMOTES_CLICKS labels. */
+export type EngagementBaitKind = 'promotes_replies' | 'promotes_shares' | 'promotes_clicks';
 
 export interface TextHighlight {
   start: number;

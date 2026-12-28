@@ -1,7 +1,7 @@
 import type { PostContext, SignalScore } from '@reach/shared-types';
 import { buildSignalScore, hasListShape, SPECIFIC_NUMBER_REGEX, stripUrls } from './_helpers';
 
-export const CONT_DWELL_MAX = 8;
+export const CONT_DWELL_MAX = 10;
 
 export function predictContDwellTime(ctx: PostContext): SignalScore {
   return buildSignalScore(ctx, {
@@ -12,14 +12,14 @@ export function predictContDwellTime(ctx: PostContext): SignalScore {
     rules: [
       {
         name: 'sustained_value',
-        weight: 2,
+        weight: 3,
         test: (c) =>
           c.charCount > 200 &&
           /\b(here'?s how|step \d+|first|then|finally|the key is|the trick is)\b/i.test(c.text),
       },
       {
         name: 'second_paragraph_payoff',
-        weight: 1,
+        weight: 2,
         test: (c) => {
           const paragraphs = c.text.split(/\n\s*\n/).filter(Boolean);
           return paragraphs.length >= 2 && paragraphs[1]!.trim().length > 60;

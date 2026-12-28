@@ -5,6 +5,7 @@
 
 import { ScoreEngine } from "@reach/rules-engine";
 import type { TweetInput } from "@reach/shared-types";
+import { postSeen } from "./post-tracker";
 
 const engine = new ScoreEngine();
 
@@ -30,32 +31,21 @@ const scoredTweets = new WeakMap<HTMLElement, {
 // Text-based score cache — same text always gets the same score (deterministic)
 const scoreCache = new Map<string, { score: number; tier: string }>();
 
-// Posted tweet scores — frozen at post time from the overlay (source of truth)
+// Scores of the user's own posts by post ID, frozen at post time from the overlay (source of truth)
 const postedScores = new Map<string, number>();
 
-/** Normalize text for fuzzy matching between composer and DOM */
-function normalizeForMatch(text: string): string {
-  return text
-    .trim()
-    .replace(/\s+/g, ' ')          // collapse whitespace
-    .replace(/https?:\/\/\S+/g, '') // strip URLs (X shortens to t.co)
-    .replace(/[\u200B-\u200D\uFEFF]/g, '') // strip zero-width chars
-    .trim();
+function postId(link: string | null | undefined): string | undefined {
+  return link?.match(/\/status\/(\d+)/)?.[1];
 }
 
 /**
- * Called by post-tracker when user posts a tweet.
+ * Called when a draft shows up as a post.
  * Locks the score so X-Ray shows the exact same number as the overlay.
  */
-export function lockPostedScore(text: string, score: number): void {
-  // Store both exact and normalized keys for robust matching
-  const exact = text.trim().replace(/\s+/g, ' ');
-  const normalized = normalizeForMatch(text);
-  postedScores.set(exact, score);
-  if (normalized !== exact) {
-    postedScores.set(normalized, score);
-  }
-  console.log("[ReachOS] Score locked for post:", { score, textLen: text.length });
+export function lockPostedScore(url: string, score: number): void {
+  const id = postId(url);
+  if (id) postedScores.set(id, score);
+  console.log("[ReachOS] Score locked for post:", { score });
 }
 
 // X-Ray tiers aligned with v3.0 weights (baseScore 30, wider distribution)
@@ -94,13 +84,18 @@ function actionBarFor(tweet: HTMLElement): HTMLElement | null {
   return null;
 }
 
-function extractTweetText(tweetEl: HTMLElement): string | null {
+function tweetText(tweetEl: HTMLElement): string {
   const textEl = ownElement(tweetEl, '[data-testid="tweetText"]')
     ?? ownElement(tweetEl, 'div[dir="auto"][lang]');
-  if (!textEl) return null;
-  const text = textEl.innerText.trim();
-  if (!text || text.length < 5) return null;
-  return text;
+  const text = textEl?.innerText.trim() ?? '';
+  // X puts the "Show more" button of a long post inside its text.
+  const more = textEl?.querySelector<HTMLElement>('button')?.innerText.trim();
+  return more && text.endsWith(more) ? text.slice(0, -more.length).trim() : text;
+}
+
+function postLink(tweetEl: HTMLElement): string | null | undefined {
+  return tweetEl.closest<HTMLElement>('[role="article"][data-href]')?.dataset.href
+    ?? ownElement(tweetEl, 'a[href*="/status/"] time')?.closest('a')?.getAttribute('href');
 }
 
 /**
@@ -196,18 +191,19 @@ function createScorePill(score: number, _tier: string): HTMLElement {
  */
 function scoreTweet(tweetEl: HTMLElement): void {
   const previous = scoredTweets.get(tweetEl);
-  const text = extractTweetText(tweetEl);
+  const text = tweetText(tweetEl);
+  const link = postLink(tweetEl);
+  const isCut = !!ownElement(tweetEl, 'div[lang] button, [data-testid="tweet-text-show-more-link"]');
+  postSeen(link, text, isCut, tweetEl);
   const actionBar = actionBarFor(tweetEl);
-  if (!text || !actionBar) {
+  if (text.length < 5 || !actionBar) {
     previous?.pill.remove();
     scoredTweets.delete(tweetEl);
     return;
   }
 
   // Check if this tweet was posted by the user — use the frozen overlay score
-  const exactKey = text.trim().replace(/\s+/g, ' ');
-  const normalizedKey = normalizeForMatch(text);
-  const locked = postedScores.get(exactKey) ?? postedScores.get(normalizedKey);
+  const locked = postedScores.get(postId(link) ?? '');
 
   const { hasMedia, mediaType } = tweetMedia(tweetEl);
   if (
@@ -276,7 +272,7 @@ function scoreTweet(tweetEl: HTMLElement): void {
 /**
  * Scan visible tweets and score them.
  */
-function scanTimeline(): void {
+export function scanTimeline(): void {
   const tweets = document.querySelectorAll<HTMLElement>(
     'article[data-testid="tweet"], [role="article"][data-href*="/status/"] > article'
   );
