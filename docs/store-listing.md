@@ -12,7 +12,7 @@ _Saved in the dashboard with the v4.3.0 package and submitted for review on 2026
 
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm and shows you exactly how to improve them. BYOK (Bring Your Own Keys), fully self-hostable.
+Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm and shows you exactly how to improve them. No account needed. Your data stays on your device.
 
 --- NEW IN v4.3: ENGAGEMENT BAIT & THE DECEMBER WEIGHTS ---
 
@@ -30,13 +30,13 @@ Turkish interface: proper Turkish characters throughout.
 
 Score Overlay: A live 0-100 Reach Score appears on X.com as you type. Bucket bars (Engagement, Curiosity, Dwell, Risk) update in real time.
 
-Reach Forecast (signed in): ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Otherwise it says "Uncalibrated" and the score checklist is your guide.
+Reach Forecast: ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Otherwise it says "Uncalibrated" and the score checklist is your guide.
 
 What-If Scenarios: When your forecast is calibrated, see how adding an image or video, or posting at a better hour, moves your predicted range. The numbers come from your own posts, not a fixed table.
 
 X-Ray Mode: Scores every tweet on your timeline as you scroll. Color-coded pills (red to purple) show reach potential at a glance. See what works and what doesn't.
 
-AI Auto-Optimize: One click runs 5 rounds of iterative AI rewriting to find the highest-reach version of your tweet. Powered by Claude (your own key, or sign in to use the hosted server).
+AI Auto-Optimize: One click runs 5 rounds of iterative AI rewriting to find the highest-reach version of your tweet. Powered by Claude (your own key).
 
 AI Slop Detection: Flags AI-sounding language patterns (heuristic + LLM verification). Robotic content gets scrolled past.
 
@@ -44,24 +44,20 @@ Ad Disclosure Detection: Flags undisclosed promo language and referral links bef
 
 Daily Post-Frequency Decay: Warns when each additional post that day earns less distribution than the last.
 
-Reply Coach (signed in): Notifies you about unanswered replies on your tweets. Replies are one of the heaviest positive signals in X's ranking.
-
 Self-Reply Strategy: Generate a conversation-starting self-reply.
-
-Trending Alignment: Detects when your tweet matches currently trending topics.
 
 Posting Time Optimizer: Shows optimal posting windows based on UTC peak engagement data.
 
-Self-Learning (signed in): Tracks your predictions vs actual performance, calibrates the forecast, and learns which signals lift your tweets. Your Reach Score then applies those learned weights.
+Self-Learning: Import your X analytics CSV or add posts by hand. ReachOS calibrates the forecast, and learns which signals lift your tweets. Your Reach Score then applies those learned weights.
 
-BYOK (Bring Your Own Keys): Deploy your own API server or use the hosted instance. Configure in Settings. Fully open-source on GitHub.
+BYOK (Bring Your Own Key): Add your own Anthropic API key in Settings for AI features. Fully open-source on GitHub.
 
 --- HOW IT WORKS ---
 
 1. Install ReachOS and open X.com
 2. Start composing a tweet - the score appears instantly
 3. Fix what the checklist flags, such as engagement bait
-4. Sign in so ReachOS can learn from your posts and calibrate your forecast
+4. Import your X analytics so ReachOS can learn from your posts and calibrate your forecast
 5. Browse your timeline with X-Ray Mode to learn what works
 
 --- BACKED BY THE SOURCE ---

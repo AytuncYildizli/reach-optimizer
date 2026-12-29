@@ -1,33 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken } from './auth';
 import { checkRateLimit } from './rate-limit';
 import type { ErrorResponse } from '@reach/shared-types';
-
-export interface AuthResult {
-  userId: string;
-}
-
-export async function authenticateRequest(
-  request: NextRequest,
-): Promise<AuthResult | NextResponse> {
-  const authHeader = request.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return NextResponse.json(
-      { success: false, error: 'Missing authorization', code: 'UNAUTHORIZED' } satisfies ErrorResponse,
-      { status: 401 },
-    );
-  }
-
-  const auth = await verifyToken(authHeader.slice(7));
-  if (!auth) {
-    return NextResponse.json(
-      { success: false, error: 'Invalid or expired token', code: 'UNAUTHORIZED' } satisfies ErrorResponse,
-      { status: 401 },
-    );
-  }
-
-  return auth;
-}
 
 /**
  * Best-effort client IP for rate-limiting anonymous callers. Vercel sets

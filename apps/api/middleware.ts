@@ -3,8 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 /**
  * CORS for /api/*. Only the ReachOS extension (and origins listed in
  * ALLOWED_ORIGINS, comma-separated, e.g. an unpacked dev build's
- * chrome-extension://<id>) may call the API from a browser. The dashboard is
- * same-origin and needs no CORS headers.
+ * chrome-extension://<id>) may call the API from a browser.
  */
 const STORE_EXTENSION_ORIGIN = 'chrome-extension://ligaanjkjpgaieabfmbeecehhhfoiecf';
 

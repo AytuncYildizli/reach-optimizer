@@ -16,19 +16,6 @@ export interface Suggestion {
   highlight?: TextHighlight;
 }
 
-export interface TrendingTopic {
-  name: string;
-  keyword: string;
-  rank: number;
-  tweetVolume: number | null;
-}
-
-export interface TrendingAlignment {
-  isAligned: boolean;
-  matchedTrends: TrendingTopic[];
-  bonusPoints: number;
-}
-
 export interface AnalysisResult {
   score: number;
   baseScore: number;
@@ -39,7 +26,6 @@ export interface AnalysisResult {
   suggestions: Suggestion[];
   highlights: TextHighlight[];
   isServerEnhanced: boolean;
-  trendingAlignment?: TrendingAlignment | null;
 }
 
 export interface WhatIfScenario {

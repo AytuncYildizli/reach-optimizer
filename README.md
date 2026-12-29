@@ -14,7 +14,7 @@
 
 ---
 
-ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **Not yet** and the checklist is the output. BYOK (Bring Your Own Keys) — fully self-hostable.
+ReachOS is a Chrome extension that scores your tweets in real time against 25 signals (the 22-signal taxonomy [xAI published on 2026-05-15](https://github.com/xai-org/x-algorithm), plus topic consistency, ad disclosure, and post frequency) and shows you what to change. A numeric reach interval is shown only after your own posts beat your usual reach on held-out history. Until then the forecast says **Not yet** and the checklist is the output. No account and no server: everything runs on your device, and AI features use your own Anthropic key (BYOK).
 
 ```
 You type a tweet.
@@ -40,25 +40,21 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 
 ### AI-Powered Analysis (BYOK)
 - **AI Slop Detection** - Says whether a post reads like AI wrote it, quotes the words that do it, and says what to change
-- **Hook Quality Assessment** - 6-dimension analysis of your opening line
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
 ### Smart Signals
-- **Trending Alignment** - Detects when your tweet matches trending topics (+5 bonus)
 - **Posting Time Optimizer** - Shows whether now is a good time to post based on research-backed UTC windows
-- **Reply Coach** - Notifies you about unanswered replies on tracked tweets
-- **Account Health** - 5-factor health score with actionable tips
 
 ### Self-Learning Loop
-For signed-in users, the system gets smarter over time:
+Open the extension popup, go to **My Posts** and import the CSV you downloaded from [X Analytics](https://x.com/i/account_analytics/content) (Content tab; X usually requires Premium for this). Without an export, add posts by hand or import your own sheet with `text` and `views` columns. The extension does not collect metrics from x.com pages, and imported data never leaves the device.
 
 ```
-Post tweet → Save prediction → Fetch real metrics (15min)
+Import your analytics CSV → Stored in chrome.storage.local
     → Fit a per-account model on older posts, test it on newer posts
     → Show a reach interval only if that model beats your rolling-median reach
     → Otherwise the forecast stays uncalibrated and the checklist remains
-    → Learn which signals lift YOUR tweets (daily, needs 5+ tracked tweets)
+    → Learn which signals lift YOUR tweets (needs 5+ posts)
     → Your Reach Score applies those learned weights (±6 points per signal)
 ```
 
@@ -146,7 +142,7 @@ pnpm --filter @reach/rules-engine backtest -- --snapshots snapshots.json
 pnpm --filter @reach/rules-engine backtest -- a.json b.json --study --timezone Europe/Istanbul
 ```
 
-`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The daily calibrate cron fits the per-account model for tracked tweets and stores it on the user. A model fitted on different scoring rules (`SCORING_CONTRACT`) is not used: the forecast stays uncalibrated until the next daily fit, once the extension and the server are both up to date. The extension reads that snapshot, refreshing account health when the cache is missing, and shows the checklist when no model has passed.
+`posts.json` is an array of posts with `public_metrics` (the X API post shape). Replies, posts younger than 3 days, captions with no scorable text, and duplicate captions are dropped from the fit. Posts from the last 3 days stay in the live recency and topic context; their impressions are still moving, so they stay out of the rolling baseline. The extension fits the per-account model on import and stores it on the device. When an update changes the scoring rules (`SCORING_CONTRACT`), it fits the model again. The panel shows the checklist when no model has passed.
 
 ### Draftroom score
 
@@ -170,36 +166,7 @@ cd reach-optimizer
 pnpm install
 ```
 
-### 2. Set up environment
-
-```bash
-cp .env.example apps/api/.env.local
-# Edit apps/api/.env.local with your keys
-```
-
-**No server required for the checklist.** The extension scores tweets locally with 25 signals (81 sub-rules). No keys, no database, no setup. A reach number needs the account's own metrics and a model that beats its baseline.
-
-If you want to self-host the API for AI features:
-
-| Key | Where to get it | Required? |
-|-----|-----------------|-----------|
-| `DATABASE_URL` | [Neon](https://neon.tech) (free tier) or any PostgreSQL | For tracking + dashboard |
-| `JWT_SECRET` | `openssl rand -hex 32` | For auth |
-| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com) | For AI analysis (optional) |
-| `X_CLIENT_ID` | [X Developer Portal](https://developer.x.com) | For "Connect X" login (optional) |
-| `X_CLIENT_SECRET` | X Developer Portal | For "Connect X" login (optional) |
-| `TWITTER_API_IO_KEY` | [twitterapi.io](https://twitterapi.io) | For trending + metrics (optional) |
-| `CRON_SECRET` | `openssl rand -hex 32` | Protects cron endpoints. **Required in production**: without it the cron routes reject every request |
-| `ALLOWED_ORIGINS` | `chrome-extension://<your unpacked id>` | Extra origins allowed by CORS (optional; the store extension is always allowed) |
-
-### 3. Push database schema
-
-```bash
-cd apps/api
-npx prisma db push
-```
-
-### 4. Run locally
+### 2. Run locally
 
 ```bash
 # From repo root
@@ -208,7 +175,7 @@ pnpm dev
 
 API runs on `http://localhost:3100`.
 
-### 5. Load the Chrome extension
+### 3. Load the Chrome extension
 
 ```bash
 pnpm --filter @reach/extension build
@@ -220,87 +187,26 @@ pnpm --filter @reach/extension build
 4. Select `apps/extension/dist/`
 5. Go to X.com and start typing a tweet
 
-### 6. Configure API URL (for local dev)
+For AI features, add your own [Anthropic API key](https://console.anthropic.com) in the popup under Settings. No server is required.
 
-The extension points to `https://reach-optimizer.vercel.app` by default. For local development, update the API base URL in `apps/extension/src/background/service-worker.ts`:
+## Website and API
 
-```typescript
-const API_BASE = 'http://localhost:3100';
-```
-
-## Deploy Your Own
-
-### One-Click Vercel Deploy
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/AytuncYildizli/reach-optimizer&env=DATABASE_URL,JWT_SECRET,X_CLIENT_ID,X_CLIENT_SECRET&envDescription=Required%20environment%20variables&envLink=https://github.com/AytuncYildizli/reach-optimizer/blob/main/.env.example)
-
-After deploying:
-
-1. Set up a [Neon](https://neon.tech) PostgreSQL database (free tier works)
-2. Add your environment variables in Vercel dashboard
-3. Run `npx prisma db push` against your production database
-4. Update the extension's API URL to your Vercel deployment
-5. Build and load the extension
+`apps/api` serves the website, the privacy page and a stateless scoring endpoint. The extension does not call it. Deployments from before learning moved into the extension can [remove stored account data](docs/account-data-cleanup.md).
 
 ### Cron Jobs
 
-The API includes 4 cron jobs (auto-configured on Vercel):
+One optional operator job, which needs `OPS_DATABASE_URL`, `ANTHROPIC_API_KEY` and `CRON_SECRET`:
 
 | Cron | Schedule | What It Does |
 |------|----------|-------------|
-| `/api/cron/fetch-metrics` | Every 15 min | Fetches real engagement metrics for tracked tweets |
 | `/api/cron/auto-optimize-pending` | Daily 03:00 UTC | Batch-optimizes pending tweets from ops DB |
-| `/api/cron/learn-weights` | Daily 04:00 UTC | Analyzes which rules predict real engagement |
-| `/api/cron/calibrate-forecast` | Daily 05:00 UTC | Compares predicted reach vs actual, auto-corrects |
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Chrome Extension                         │
-│                                                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  │
-│  │  Composer     │  │  Score       │  │  X-Ray Mode      │  │
-│  │  Detector     │  │  Overlay     │  │  (timeline)      │  │
-│  │  (DOM watch)  │  │  (React)     │  │                  │  │
-│  └──────┬───────┘  └──────┬───────┘  └──────────────────┘  │
-│         │                 │                                  │
-│         ▼                 ▼                                  │
-│  ┌──────────────────────────────┐                           │
-│  │     Rules Engine (client)    │  25 signals, instant      │
-│  │     @reach/rules-engine      │  scoring on every         │
-│  └──────────────┬───────────────┘  as you type              │
-│                 │                                            │
-│                 ▼  (after 2s idle)                           │
-│  ┌──────────────────────────────┐                           │
-│  │   Service Worker (proxy)     │                           │
-│  │   Adds auth header, routes   │                           │
-│  │   API calls                  │                           │
-│  └──────────────┬───────────────┘                           │
-└─────────────────┼───────────────────────────────────────────┘
-                  │
-                  ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Next.js API (Vercel)                      │
-│                                                             │
-│  ┌────────────┐  ┌────────────┐  ┌──────────────────────┐  │
-│  │ /analyze   │  │ /suggest   │  │ /account-health      │  │
-│  │ AI delta   │  │ Hook/CTA   │  │ X profile + health   │  │
-│  │ only       │  │ rewrites   │  │ score                │  │
-│  └─────┬──────┘  └────────────┘  └──────────────────────┘  │
-│        │                                                     │
-│  ┌─────▼──────────────────────────────────────────────────┐ │
-│  │  Claude AI (BYOK)                                      │ │
-│  │  - Slop detection (heuristic + LLM)                    │ │
-│  │  - Hook quality (6 dimensions)                         │ │
-│  │  - Rewrite suggestions (3 variants)                    │ │
-│  └────────────────────────────────────────────────────────┘ │
-│                                                             │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │  PostgreSQL (Neon)                                     │ │
-│  │  Users, Analyses, TrackedTweets, TweetMetrics          │ │
-│  └────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
+Composer → Rules engine (on device) → Score overlay
+Imported CSV → Learner and forecast fit → chrome.storage.local
+AI features → Service worker → Anthropic (only with your own key)
 ```
 
 ### Monorepo Structure
@@ -308,21 +214,22 @@ The API includes 4 cron jobs (auto-configured on Vercel):
 ```
 reach-optimizer/
 ├── apps/
-│   ├── api/                    # Next.js 15 API
-│   │   ├── app/api/            # 18 API routes
-│   │   ├── app/dashboard/      # Web dashboard
-│   │   ├── lib/                # Auth, DB, trending, scoring
-│   │   └── prisma/schema.prisma
+│   ├── api/                    # Next.js 15 website and API
+│   │   ├── app/api/            # 4 API routes
+│   │   ├── lib/                # Validation, rate limiting
+│   │   └── scripts/            # One-time cleanup of old account data
 │   └── extension/              # Chrome Extension (Manifest V3)
 │       ├── src/content/        # Score overlay, X-Ray, forecast engine
-│       ├── src/popup/          # Extension popup (auth, settings)
-│       └── src/background/     # Service worker (API proxy)
+│       ├── src/learning/       # CSV import and on-device learning
+│       ├── src/popup/          # Extension popup (my posts, settings)
+│       └── src/background/     # Service worker (BYOK AI calls)
 ├── packages/
 │   ├── rules-engine/           # 25 signals, 81 sub-rules, forecast model
 │   │   ├── src/signals/        # one predictor per signal
 │   │   ├── src/forecast/       # ridge model + backtest CLI
+│   │   ├── src/learning/       # learned signal weights
 │   │   ├── src/config/         # weights.json
-│   │   └── src/__tests__/      # 165 tests
+│   │   └── src/__tests__/      # 180 tests
 │   ├── ai-checks/              # AI analysis (Claude integration)
 │   │   ├── src/analyzer.ts     # Slop + hook + suggestions
 │   │   ├── src/slop-detector.ts # 28 heuristic patterns
@@ -337,42 +244,20 @@ reach-optimizer/
 
 ## API Reference
 
-### Core
-
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
-| `/api/analyze` | POST | Optional | AI analysis delta (slop, hook, trending) |
-| `/api/suggest` | POST | JWT | Hook rewrites or self-reply generation |
-| `/api/tweets/auto-optimize` | POST | JWT | 5-round iterative AI rewriting |
-| `/api/tweets/reply-suggestions` | POST | JWT | Reply templates for engagement |
-| `/api/tweets/suggestions` | GET | JWT | Personalized tweet ideas |
-
-### Tracking & Intelligence
-
-| Endpoint | Method | Auth | Description |
-|----------|--------|------|-------------|
-| `/api/tweets/track` | POST | JWT | Save posted tweet + predicted reach |
-| `/api/tweets/metrics` | GET | JWT | Real engagement metrics for tracked tweets |
-| `/api/account-health` | GET | JWT | 5-factor account health + reach multiplier |
+| `/api/analyze` | POST | No | Rules-engine score, nothing stored |
 | `/api/timing` | GET/POST | No | Optimal posting time windows by timezone |
-| `/api/trending` | GET | JWT | Currently trending topics on X |
-| `/api/weights` | GET | JWT | Personalized weight adjustments |
-| `/api/calibration/report` | GET | JWT | Score vs outcome correlation report |
-
-### Auth
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/auth/login` | GET | Initiates X OAuth 2.0 PKCE flow |
-| `/api/auth/callback` | GET/POST | Exchanges code for JWT |
+| `/api/health` | GET | No | Health check |
+| `/api/cron/auto-optimize-pending` | GET | `CRON_SECRET` | Optional operator job |
 
 ## Running Tests
 
 ```bash
-# All tests (410 passing: 165 rules-engine, 52 ai-checks, 106 api, 87 extension)
+# All tests (357 passing: 180 rules-engine, 52 ai-checks, 23 api, 102 extension)
 pnpm test
 
-# Rules engine only (165 tests)
+# Rules engine only (180 tests)
 pnpm --filter @reach/rules-engine test
 
 # API request parsing and scoring helpers, extension helpers
@@ -395,7 +280,7 @@ pnpm typecheck
 |-------|-----------|
 | Extension | React 19, Vite, Manifest V3, Shadow DOM |
 | API | Next.js 15, Vercel Serverless |
-| Database | Prisma 6, PostgreSQL (Neon) |
+| Storage | chrome.storage.local |
 | AI | Anthropic Claude (Haiku 5.5) |
 | Monorepo | Turborepo, pnpm |
 | Language | TypeScript (strict) |

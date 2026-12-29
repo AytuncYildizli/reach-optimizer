@@ -1,43 +1,69 @@
 export const metadata = { title: 'ReachOS Privacy Policy' };
 
+const SECTIONS: [string, string[]][] = [
+  [
+    "Who is responsible",
+    [
+      "ReachOS is maintained by Aytunc Yildizli. The extension has no account and no sign-in. We do not receive or store your posts, analytics or X account data on our servers."
+    ]
+  ],
+  [
+    "Data kept on your device",
+    [
+      "Drafts you type in the X composer are scored on your device.",
+      "Your settings: panel language and, if you add one, your Anthropic API key.",
+      "The number of posts you published each day, used by the posting-frequency check.",
+      "Posts you choose to import from an X analytics CSV or type in yourself: text, post ID, date and counts such as views, likes, replies, reposts and bookmarks. They are used only to tune your score and forecast your reach, on your device.",
+      "The weights and forecast model learned from those posts."
+    ]
+  ],
+  [
+    "Data sent to others",
+    [
+      "Only if you add your own Anthropic API key: the text of your drafts is sent directly from your browser to Anthropic (api.anthropic.com) for AI features, including the automatic AI check while you write. Anthropic processes it under your agreement with them, which may involve processing outside your country. Imported posts are not sent.",
+      "The extension sends nothing to a ReachOS server.",
+      "We do not sell data and use no analytics, telemetry or advertising tracking."
+    ]
+  ],
+  [
+    "Retention and deletion",
+    [
+      "Data stays in your browser until you delete it. Up to the newest 1,000 imported posts are kept.",
+      "To delete imported posts and everything learned from them, open the extension, go to My Posts and choose Delete all posts.",
+      "To remove your key and settings, choose Reset all settings under Settings.",
+      "Removing the extension from Chrome deletes all of its data."
+    ]
+  ],
+  [
+    "Your rights",
+    [
+      "Because this data stays on your device, you can see, change and delete it yourself at any time. You can use scoring without importing anything and without an API key.",
+      "For questions about your rights under KVKK (Law No. 6698) or other data protection laws, contact us through the link below."
+    ]
+  ],
+  [
+    "Website",
+    [
+      "Our website is hosted on Vercel, which processes standard technical request data such as IP addresses to serve it. The optional public scoring endpoint does not store the text it receives."
+    ]
+  ]
+];
+
+const text = { color: '#b0b3b8', lineHeight: 1.8 };
+
 export default function PrivacyPage() {
   return (
     <div style={{ maxWidth: 700, margin: '0 auto', padding: '40px 20px', color: '#e7e9ea', background: '#000', minHeight: '100vh', fontFamily: '-apple-system, system-ui, sans-serif' }}>
       <h1 style={{ fontSize: 28, marginBottom: 8 }}>Privacy Policy</h1>
-      <p style={{ color: '#71767b', marginBottom: 32 }}>ReachOS — Open-source Reach Optimizer. Last updated: October 27, 2026.</p>
-
-      <h2 style={{ fontSize: 20, marginTop: 24 }}>How It Works</h2>
-      <p style={{ color: '#b0b3b8', lineHeight: 1.8 }}>ReachOS scores your tweets locally using 25 signal predictors that run entirely on your device. Signing in to a ReachOS server and adding your own Anthropic key are both optional. A reach number is shown only when a model fit on your own older posts beats your usual reach on newer ones. ReachOS is fully open source and self-hostable.</p>
-
-      <h2 style={{ fontSize: 20, marginTop: 24 }}>What We Collect</h2>
-      <ul style={{ color: '#b0b3b8', lineHeight: 1.8 }}>
-        <li>Without signing in, tweet text is scored on your device and is never sent to a ReachOS server</li>
-        <li>With your own Anthropic key (BYOK), text you run AI features on goes directly from your browser to Anthropic</li>
-        <li>If you sign in (with X), the server stores your X profile info, draft text sent for server AI checks (skipped when you have your own key), and the text, score, URL and public engagement metrics of tweets you post. This is used for your tweet history and to learn which signals work for your account</li>
-        <li>That data is tied to your account and only returned to you. Signing out stops all of it. To delete it, open an issue on GitHub</li>
-        <li>No analytics, telemetry, or advertising tracking</li>
-      </ul>
-
-      <h2 style={{ fontSize: 20, marginTop: 24 }}>What We Do NOT Collect</h2>
-      <ul style={{ color: '#b0b3b8', lineHeight: 1.8 }}>
-        <li>We collect nothing from users who are not signed in</li>
-        <li>We do not track browsing history, DMs, followers, or any X.com data</li>
-        <li>We do not sell or share any data with third parties</li>
-        <li>We do not use data for advertising</li>
-      </ul>
-
-      <h2 style={{ fontSize: 20, marginTop: 24 }}>Self-Hosted / BYOK</h2>
-      <p style={{ color: '#b0b3b8', lineHeight: 1.8 }}>You can deploy your own API server with your own API keys. All data stays on your infrastructure. Source code is publicly auditable on GitHub.</p>
-
-      <h2 style={{ fontSize: 20, marginTop: 24 }}>Third-Party Services (if you use the hosted instance)</h2>
-      <ul style={{ color: '#b0b3b8', lineHeight: 1.8 }}>
-        <li>Anthropic Claude API — for AI-powered analysis (your text is processed per Anthropic&apos;s data policy)</li>
-        <li>Vercel — hosting</li>
-        <li>Neon PostgreSQL — database</li>
-      </ul>
-
+      <p style={{ color: '#71767b', marginBottom: 32 }}>ReachOS — Open-source Reach Optimizer. Last updated: December 29, 2026.</p>
+      {SECTIONS.map(([title, items]) => (
+        <section key={title}>
+          <h2 style={{ fontSize: 20, marginTop: 24 }}>{title}</h2>
+          {items.length === 1 ? <p style={text}>{items[0]}</p> : <ul style={text}>{items.map((item) => <li key={item}>{item}</li>)}</ul>}
+        </section>
+      ))}
       <h2 style={{ fontSize: 20, marginTop: 24 }}>Contact</h2>
-      <p style={{ color: '#b0b3b8' }}>Questions? Open an issue on <a href="https://github.com/AytuncYildizli/reach-optimizer" style={{ color: '#1d9bf0' }}>GitHub</a>.</p>
+      <p style={text}>Questions? Open an issue on <a href="https://github.com/AytuncYildizli/reach-optimizer" style={{ color: '#1d9bf0' }}>GitHub</a>.</p>
     </div>
   );
 }
