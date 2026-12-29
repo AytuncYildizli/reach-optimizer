@@ -20,7 +20,7 @@ function useIsOnScreen(text: string): () => boolean {
   return () => latest.current === text;
 }
 
-/** Only without a key of the user's own may a draft go to the server. */
+/** Only without an AI of the user's own may a draft go to the server. */
 function hasNoKey(response: { noKey?: boolean } | undefined): boolean {
   return response?.noKey === true;
 }
@@ -36,9 +36,15 @@ function firstSuggestion(suggestions: unknown): string | undefined {
   return typeof first === 'string' && first.trim() ? first : undefined;
 }
 
+/** What to tell the user when the AI chosen in Settings gave no usable answer. */
+function noAnswer(response: { local?: boolean; localError?: string } | undefined): string {
+  if (!response?.local) return t('aiNoAnswer');
+  return t(response.localError === 'signed_out' ? 'localSignedOut' : 'localNoAnswer');
+}
+
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
-// Uses user's own Anthropic key (BYOK) or falls back to server.
+// Uses the AI chosen in Settings, or falls back to server.
 // ---------------------------------------------------------------------------
 function AutoOptimizeSection({
   text,
@@ -134,7 +140,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           if (!isOnScreen()) return;
 
           if (!lost && response?.ok && response.data?.text) {
-            processAiResponse(response.data.text, origScore);
+            processAiResponse(response.data.text, origScore, noAnswer(response));
           } else if (hasNoKey(response)) {
             // Fallback: try server
             chrome.runtime.sendMessage(
@@ -174,7 +180,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
             );
           } else {
             setLoading(false);
-            setProblem(t('aiNoAnswer'));
+            setProblem(noAnswer(response));
           }
         }
       );
@@ -184,7 +190,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
       setProblem(t('aiNoAnswer'));
     }
 
-    function processAiResponse(rawText: string, baseScore: number) {
+    function processAiResponse(rawText: string, baseScore: number, otherwise: string) {
       try {
         const cleaned = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         const parsed = JSON.parse(cleaned);
@@ -212,7 +218,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
         }
       } catch {
         setLoading(false);
-        setProblem(t('aiNoAnswer'));
+        setProblem(otherwise);
       }
     }
   };
@@ -353,14 +359,14 @@ Return JSON: {"suggestions": ["self-reply"]}`,
         (response) => {
           const lost = chrome.runtime.lastError;
           if (!isOnScreen()) return;
-          // With a key of their own, the user was told that nothing goes to the server.
+          // With an AI of their own, the user was told that nothing goes to the server.
           if (!hasNoKey(response)) {
             let reply: string | undefined;
             try {
               const cleaned = (lost ? '' : response?.data?.text ?? '').replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
               reply = firstSuggestion(JSON.parse(cleaned).suggestions);
             } catch { /* no usable answer */ }
-            void finish(reply, t('aiNoAnswer'));
+            void finish(reply, noAnswer(response));
             return;
           }
 

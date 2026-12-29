@@ -13,6 +13,7 @@ export default function PrivacyPage() {
       <ul style={{ color: '#b0b3b8', lineHeight: 1.8 }}>
         <li>Without signing in, tweet text is scored on your device and is never sent to a ReachOS server</li>
         <li>With your own Anthropic key (BYOK), text you run AI features on goes directly from your browser to Anthropic</li>
+        <li>With Claude Code or Codex on your computer, that text goes to the program you chose, and from there to Anthropic or OpenAI under your own account. ReachOS never sees your sign-in</li>
         <li>If you sign in (with X), the server stores your X profile info, draft text sent for server AI checks (skipped when you have your own key), and the text, score, URL and public engagement metrics of tweets you post. This is used for your tweet history and to learn which signals work for your account</li>
         <li>That data is tied to your account and only returned to you. Signing out stops all of it. To delete it, open an issue on GitHub</li>
         <li>No analytics, telemetry, or advertising tracking</li>

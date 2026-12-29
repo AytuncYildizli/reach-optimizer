@@ -4,6 +4,7 @@
   "version": "4.3.0",
   "description": "Real-time Reach Score for tweets. Aligned to xai-org/x-algorithm. 25 signal predictors, time-spent scoring, BYOK AI.",
   "permissions": ["storage"],
+  "optional_permissions": ["nativeMessaging"],
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*",
