@@ -8,6 +8,13 @@ function shareStorage() {
   const listeners: ChangeListener[] = [];
   let readsMayFinish: Promise<void> = Promise.resolve();
   let changesLag = false;
+  // Node 22 has no Web Locks. This one runs callbacks in turn, like the browser's.
+  let queue: Promise<unknown> = Promise.resolve();
+  vi.stubGlobal('navigator', {
+    locks: {
+      request: (_name: string, run: () => Promise<unknown>) => (queue = queue.then(run, run)),
+    },
+  });
   vi.stubGlobal('chrome', {
     storage: {
       local: {
