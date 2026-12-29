@@ -84,15 +84,16 @@ function AutoOptimizeSection({
       ? `\n\nTHIS TWEET LOSES POINTS ON:\n${failingRules.map((r, i) => `${i + 1}. ${r}`).join('\n')}\nFix these specific issues in your rewrites.`
       : '';
 
-    const systemPrompt = `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
+    const systemPrompt = `You edit X posts for their author. You rearrange what is there so that more people stop and read. You NEVER add new information.
 
 RULES:
-- Tone: provocative and bold, NOT casual
-- Hook: strong pattern interrupt or bold claim in the first line
-- Length: ~2 sentences, 250-280 characters
-- End ~half with a sharp question, ~half with a bold statement
-- NO emoji, NO hashtags, NO AI words (delve, landscape, leverage, unleash, paradigm)
-- Add a call-to-action or question that invites replies (replies are 54x more valuable than likes in the X algorithm)
+- Voice: the author's own. Keep their casing, slang, humour, punctuation habits and level of formality. If the post is casual, stay casual
+- Hook: open with the most specific or surprising thing that is already in the post
+- Length: about as long as the original, under 280 characters
+- End where the thought ends. No moral, no summary, no slogan, no request to comment
+- A question is fine only when the author would really want the answer
+- Avoid the shapes that make a post read like AI: "it's not X, it's Y", three parallel items, runs of clipped sentences, a tidy lesson at the end
+- No emoji unless the original has one, no hashtags
 - NEVER invent new facts, numbers, or claims not in the original
 - PRESERVE the original message and framing
 - ${SAME_LANGUAGE}
@@ -106,12 +107,11 @@ RULES:
 2. NEVER invent new facts or numbers not in the original
 3. Only change: word order, sentence structure, hook placement, ending
 4. Each rewrite under 280 chars
-5. NO emoji, NO hashtags
 ${failingContext}
 
-V1: Lead with the strongest claim, end with a question
-V2: Start with a provocative question the tweet answers
-V3: Bold contrarian hook + call-to-action ending
+V1: Open with the strongest or strangest detail
+V2: Open with a question only if the post answers it, otherwise open in the middle of the story
+V3: The shortest version that still says it
 
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
@@ -161,9 +161,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           score: localEngine.evaluate({ text: s, platform: 'x', isThread: false, hasMedia: !!hasMedia, mediaType, isQuoteTweet, quotedMediaType }).score,
         }));
 
-        // ONLY show results that score HIGHER than original
+        // Never show a result that scores lower than the original, or the original itself
         const better = scored
-          .filter(s => s.score > baseScore)
+          .filter(s => s.score >= baseScore && s.text.trim() !== text.trim())
           .sort((a, b) => b.score - a.score);
 
         setLoading(false);
@@ -197,7 +197,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
       {results.length > 0 && (
         <div className="reachos-tool-result">
           {results.map((s) => (
-            <CopyCard key={s.text} text={s.text} title={`${s.score}`} note={`+${s.score - localBaseline} ${t('vsYours')}`} />
+            <CopyCard key={s.text} text={s.text} title={`${s.score}`} note={s.score > localBaseline ? `+${s.score - localBaseline} ${t('vsYours')}` : undefined} />
           ))}
         </div>
       )}
@@ -250,9 +250,9 @@ function SelfReplyGenerator({ text }: { text: string }) {
           userPrompt: `Write 1 self-reply for this tweet. RULES:
 1. SAME LANGUAGE as the original
 2. Reference a SPECIFIC concept from the original tweet
-3. Add ONE specific detail or pointed question about something in the tweet
+3. Add a thought, a joke or a question about something that is already in the tweet. NEVER make up an event, a number or a person
 4. Under 200 characters, no emoji unless original has them
-5. Sound like a real person continuing their thought
+5. Sound like the author continuing their thought, in the same casing and tone
 
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
