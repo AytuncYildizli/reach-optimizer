@@ -1,6 +1,6 @@
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 36 algorithm-research-backed rules, predicts your reach, and shows you exactly how to improve it. BYOK (Bring Your Own Keys) - fully self-hostable.
+Open-source Chrome extension that scores your tweets in real time against 36 algorithm-research-backed rules, predicts your reach, and shows you exactly how to improve it. No account needed. Your data stays on your device.
 
 --- FEATURES ---
 
@@ -8,7 +8,7 @@ Score Overlay: A live 0-100 Reach Score appears on X.com as you type. Breakdown 
 
 Reach Forecast: Predicts how many impressions your tweet will get. Shows reply probability, bookmark chance, and viral breakout percentage.
 
-What-If Scenarios: See exactly what happens if you remove a link (+52%), add an image (+38%), post at peak time (+25%), or align with a trending topic (+15%). Click to apply.
+What-If Scenarios: See exactly what happens if you remove a link (+52%), add an image (+38%), or post at peak time (+25%). Click to apply.
 
 X-Ray Mode: Scores every tweet on your timeline as you scroll. Color-coded pills (red to purple) show reach potential at a glance. See what works and what doesn't.
 
@@ -16,17 +16,13 @@ AI Auto-Optimize: One click runs 5 rounds of iterative AI rewriting to find the 
 
 AI Slop Detection: Flags AI-sounding language patterns (28 heuristic patterns + LLM verification). The algorithm penalizes robotic content.
 
-Reply Coach: Notifies you about unanswered replies on your tweets. Replying to engaged followers gives a 150x algorithm distribution boost.
-
 Self-Reply Strategy: Generate a conversation-starting self-reply. Author replies are worth 150x a like in the algorithm.
-
-Trending Alignment: Detects when your tweet matches currently trending topics for bonus reach points.
 
 Posting Time Optimizer: Shows optimal posting windows based on research-backed UTC peak engagement data.
 
-Self-Learning: The system tracks your predictions vs actual performance and auto-calibrates over time. The longer you use it, the more accurate it gets.
+Self-Learning: Import your X analytics CSV, or add posts by hand, and the score adapts to your account. Learning happens on your device.
 
-BYOK (Bring Your Own Keys): Deploy your own API server or use the hosted instance. Configure in Settings. Fully open-source on GitHub.
+BYOK (Bring Your Own Key): Add your own Anthropic API key in Settings for AI features. Fully open-source on GitHub.
 
 --- HOW IT WORKS ---
 

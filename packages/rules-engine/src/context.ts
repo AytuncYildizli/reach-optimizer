@@ -5,7 +5,9 @@ const URL_REGEX = /https?:\/\/\S+/i;
 
 export function buildContext(input: TweetInput): PostContext {
   // Phones and word processors type ’ where the signal patterns expect '.
-  const text = (input.text ?? '').replace(/[‘’]/g, "'");
+  // Chinese and Japanese keyboards type ？ for ?.
+  const text = (input.text ?? '').replace(/[‘’]/g, "'").replace(/？/g, '?');
+  const charCount = textLength(text);
   const lines = text.split('\n');
   const firstLine = lines[0] ?? '';
   // When the caller knows media is attached but can't differentiate the type
@@ -18,7 +20,6 @@ export function buildContext(input: TweetInput): PostContext {
     (input.mediaType === 'image' || input.mediaType === 'gif' || input.mediaType === undefined);
   const hasVideo = input.hasMedia && input.mediaType === 'video';
   const hasUrl = URL_REGEX.test(text);
-  const charCount = textLength(text);
   const hasClickable = hasUrl || charCount > 280;
 
   return {

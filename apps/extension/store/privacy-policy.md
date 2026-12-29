@@ -1,60 +1,41 @@
 # ReachOS Privacy Policy
 
-**Last updated: October 27, 2026**
+**Last updated: December 29, 2026**
 
-## What ReachOS Does
+## Who is responsible
 
-ReachOS is an open-source browser extension that analyzes tweet text you type on X.com and provides a Reach Score with optimization suggestions. Scoring runs on your device. Signing in to a ReachOS server and adding your own Anthropic key are both optional.
+ReachOS is maintained by Aytunc Yildizli. The extension has no account and no sign-in. We do not receive or store your posts, analytics or X account data on our servers.
 
-## What We Collect
+## Data kept on your device
 
-### Without signing in (default)
-- Tweet text you type in the X.com composer is scored on your device and is never sent to a ReachOS server
-- Your browser language preference (for locale detection) and extension settings stay in chrome.storage on your device
-- If you add your own Anthropic API key (BYOK), the text you run AI features on is sent directly from your browser to Anthropic (api.anthropic.com), not to a ReachOS server
+- Drafts you type in the X composer are scored on your device.
+- Your settings: panel language and, if you add one, your Anthropic API key.
+- The number of posts you published each day, used by the posting-frequency check.
+- Posts you choose to import from an X analytics CSV or type in yourself: text, post ID, date and counts such as views, likes, replies, reposts and bookmarks. They are used only to tune your score and forecast your reach, on your device.
+- The weights and forecast model learned from those posts.
 
-### If you sign in to a ReachOS server
-Signing in (with X) connects the extension to a ReachOS API server: the hosted instance at reach-optimizer.vercel.app, or your own server if you configure one. The server then receives and stores:
-- Your X profile info (user ID, username, display name, profile image), for your account and account-health features
-- Draft text and its score while you compose, for server AI checks (skipped when you have your own Anthropic key set)
-- The text, score and URL of tweets you post, plus their public engagement metrics (views, likes, replies, reposts), to show your tweet history and to learn which signals work for your account
+## Data sent to others
 
-This data is tied to your account and only returned to you. Signing out stops all of it.
+- Only if you add your own Anthropic API key: the text of your drafts is sent directly from your browser to Anthropic (api.anthropic.com) for AI features, including the automatic AI check while you write. Anthropic processes it under your agreement with them, which may involve processing outside your country. Imported posts are not sent.
+- The extension sends nothing to a ReachOS server.
+- We do not sell data and use no analytics, telemetry or advertising tracking.
 
-### Data we do NOT collect
-- Anything at all from users who are not signed in
-- Your browsing history outside of X.com
-- Your direct messages, followers list, or any other X.com data
-- Cookies or tracking identifiers for advertising
+## Retention and deletion
 
-## Self-Hosted Architecture
+- Data stays in your browser until you delete it. Up to the newest 1,000 imported posts are kept.
+- To delete imported posts and everything learned from them, open the extension, go to My Posts and choose Delete all posts.
+- To remove your key and settings, choose Reset all settings under Settings.
+- Removing the extension from Chrome deletes all of its data.
 
-ReachOS is fully open source (MIT license). You can:
-- Use it with local scoring only (no server needed, 25 signal predictors run on your device)
-- Deploy your own API server and point the extension to it
-- Inspect all source code at github.com/AytuncYildizli/reach-optimizer
+## Your rights
 
-## Data Sharing
+- Because this data stays on your device, you can see, change and delete it yourself at any time. You can use scoring without importing anything and without an API key.
+- For questions about your rights under KVKK (Law No. 6698) or other data protection laws, contact us through the link below.
 
-- We do NOT sell your data
-- We do NOT share your data with advertisers
-- If you are signed in and use server AI features, tweet text is sent to that API server, which uses the Anthropic Claude API for analysis
-- No centralized analytics or telemetry
+## Website
 
-## Your Rights
-
-- You can use ReachOS without any account or server (local scoring is fully functional)
-- To delete the data stored for your account on the hosted instance, open an issue on GitHub
-- You can uninstall the extension at any time to stop all data processing
-- All data is under your control — self-host for full ownership
-
-## Security
-
-- All data transmission uses HTTPS encryption
-- Source code is publicly auditable
-- No hardcoded API keys or tracking in the extension
+Our website is hosted on Vercel, which processes standard technical request data such as IP addresses to serve it. The optional public scoring endpoint does not store the text it receives.
 
 ## Contact
 
-For privacy questions, open an issue on our GitHub repository:
-github.com/AytuncYildizli/reach-optimizer
+https://github.com/AytuncYildizli/reach-optimizer

@@ -13,6 +13,10 @@ describe('links count as 23 characters', () => {
     expect(buildContext(input('See https://example.com.')).charCount).toBe(28);
   });
 
+  it('counts wide characters twice beside a link', () => {
+    expect(buildContext(input('你好' + longLink)).charCount).toBe(27);
+  });
+
   it('does not call a short post with a long link a wall of text', () => {
     const { signalScores } = engine.evaluate(input('Our new report is out ' + longLink));
     expect(signalScores.not_dwelled.firedRules).not.toContain('wall_of_text');
@@ -28,7 +32,7 @@ describe('links count as 23 characters', () => {
 describe('keycap emoji after a question', () => {
   const asks = (text: string) => engine.evaluate(input(text)).signalScores.reply.firedRules.includes('ends_with_question');
 
-  it.each(['Which one? 1️⃣', 'Which one? 1️⃣ 2️⃣', 'Which one? #️⃣', 'Which one? 3\u20e3'])(
+  it.each(['Which one? 1️⃣', 'Which one? 1️⃣ 2️⃣', 'Which one? #️⃣', 'どれにする？1️⃣', 'Which one? 3\u20e3'])(
     'keeps %j a question', (text) => expect(asks(text)).toBe(true));
 
   it.each(['Which one? 1', 'Which one? 1️⃣ is mine'])('does not take %j for a question', (text) =>

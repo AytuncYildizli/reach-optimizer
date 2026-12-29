@@ -245,14 +245,14 @@ export default function LandingPage() {
               desc: '5-round iterative rewriting to find the highest-reach version.',
             },
             {
-              icon: '\uD83D\uDCAC',
-              title: 'Reply Coach',
-              desc: 'Get notified about unanswered replies. 150x algorithm boost.',
+              icon: '\uD83D\uDCC8',
+              title: 'Learns From Your Posts',
+              desc: 'Import your X analytics export and the score adapts to your account.',
             },
             {
-              icon: '\uD83D\uDD25',
-              title: 'Trending Alignment',
-              desc: 'Detects when your tweet aligns with trending topics for bonus reach.',
+              icon: '\uD83D\uDD12',
+              title: 'Stays on Your Device',
+              desc: 'No account. Your posts and analytics are kept in your browser.',
             },
             {
               icon: '\uD83E\uDD16',

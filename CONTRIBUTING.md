@@ -128,8 +128,6 @@ pnpm typecheck   # No type errors
 git clone https://github.com/AytuncYildizli/reach-optimizer.git
 cd reach-optimizer
 pnpm install
-cp .env.example apps/api/.env.local
-# Fill in at least DATABASE_URL and JWT_SECRET
 pnpm dev
 ```
 
