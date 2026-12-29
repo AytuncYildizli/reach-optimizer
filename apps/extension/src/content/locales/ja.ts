@@ -18,6 +18,7 @@ export const ja: PanelTexts = {
     bestTime: '一番おすすめの時間：{when}',
     limitedScore: 'この言語では精度が下がります',
     limitedScoreWhy: '単語のチェックは、今のところ英語にしか対応していません。',
+    serverUnavailable: 'サーバーにつながらないため、端末での分析だけを表示しています',
     engagement: '反応',
     curiosity: '興味',
     dwell: '閲覧時間',

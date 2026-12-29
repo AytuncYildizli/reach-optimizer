@@ -18,6 +18,7 @@ export const tr: PanelTexts = {
     bestTime: 'En iyi zaman: {when}',
     limitedScore: 'Bu dilde skor kesin olmayabilir',
     limitedScoreWhy: 'Kelime kontrolleri şimdilik yalnızca İngilizce okuyor.',
+    serverUnavailable: 'Sunucuya ulaşılamıyor, yalnızca yerel analiz gösteriliyor',
     engagement: 'Etkileşim',
     curiosity: 'Merak',
     dwell: 'Okuma',

@@ -18,6 +18,7 @@ export const zhCN: PanelTexts = {
     bestTime: '最佳时间：{when}',
     limitedScore: '用这种语言写，分数没那么准',
     limitedScoreWhy: '目前只能检查英文用词。',
+    serverUnavailable: '连不上服务器，只显示本地分析',
     engagement: '互动',
     curiosity: '好奇心',
     dwell: '阅读时长',

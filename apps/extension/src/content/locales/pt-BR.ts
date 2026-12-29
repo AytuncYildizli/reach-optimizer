@@ -18,6 +18,7 @@ export const ptBR: PanelTexts = {
     bestTime: 'Melhor horário: {when}',
     limitedScore: 'Pontuação menos precisa neste idioma',
     limitedScoreWhy: 'Por enquanto, a análise de palavras só entende inglês.',
+    serverUnavailable: 'Servidor indisponível. Só a análise local está disponível.',
     engagement: 'Interação',
     curiosity: 'Curiosidade',
     dwell: 'Leitura',

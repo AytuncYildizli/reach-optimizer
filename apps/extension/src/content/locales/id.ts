@@ -18,6 +18,7 @@ export const id: PanelTexts = {
     bestTime: 'Waktu terbaik: {when}',
     limitedScore: 'Kurang akurat untuk bahasa ini',
     limitedScoreWhy: 'Untuk sekarang, pengecekan kata hanya mendukung bahasa Inggris.',
+    serverUnavailable: 'Server tidak bisa dihubungi. Hanya analisis lokal yang ditampilkan.',
     engagement: 'Interaksi',
     curiosity: 'Penasaran',
     dwell: 'Lama baca',
