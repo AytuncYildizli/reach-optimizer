@@ -1,5 +1,6 @@
 import type { EngagementBaitKind, SignalName, SignalScore } from '@reach/shared-types';
 import { stripUrls } from './_helpers';
+import { hasListedWords } from './languages';
 
 // X labels posts that ask for engagement outright (Grok spam policy
 // SpamPromotesReplies / Shares / Clicks) and its ranker then drops the
@@ -54,9 +55,9 @@ export function detectEngagementBait(text: string): EngagementBaitKind[] {
   // Never more than one space at a time: the patterns take seconds on thousands of them.
   const t = stripUrls(text).replace(/\s+/g, ' ').replace(OWN_ACTION, '$1.');
   const kinds: EngagementBaitKind[] = [];
-  if (REPLY_BAIT.some((r) => r.test(t))) kinds.push('promotes_replies');
-  if (SHARE_BAIT.some((r) => r.test(t))) kinds.push('promotes_shares');
-  if (CLICK_BAIT.some((r) => r.test(t))) kinds.push('promotes_clicks');
+  if (REPLY_BAIT.some((r) => r.test(t)) || hasListedWords(t, 'promotes_replies')) kinds.push('promotes_replies');
+  if (SHARE_BAIT.some((r) => r.test(t)) || hasListedWords(t, 'promotes_shares')) kinds.push('promotes_shares');
+  if (CLICK_BAIT.some((r) => r.test(t)) || hasListedWords(t, 'promotes_clicks')) kinds.push('promotes_clicks');
   return kinds;
 }
 

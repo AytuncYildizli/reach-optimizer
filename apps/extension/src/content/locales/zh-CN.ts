@@ -17,7 +17,7 @@ export const zhCN: PanelTexts = {
     goodTimeNow: '现在是发帖的好时机',
     bestTime: '最佳时间：{when}',
     limitedScore: '用这种语言写，分数没那么准',
-    limitedScoreWhy: '目前只能检查英文用词。',
+    limitedScoreWhy: '目前大多数用词检查只支持英文。',
     serverUnavailable: '连不上服务器，只显示本地分析',
     engagement: '互动',
     curiosity: '好奇心',
