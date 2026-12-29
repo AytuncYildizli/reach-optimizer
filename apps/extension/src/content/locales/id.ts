@@ -17,7 +17,7 @@ export const id: PanelTexts = {
     goodTimeNow: 'Sekarang waktu yang pas untuk posting',
     bestTime: 'Waktu terbaik: {when}',
     limitedScore: 'Kurang akurat untuk bahasa ini',
-    limitedScoreWhy: 'Untuk sekarang, sebagian besar pengecekan kata hanya mendukung bahasa Inggris.',
+    limitedScoreWhy: 'Untuk sekarang, pengecekan kata hanya mendukung bahasa Inggris.',
     serverUnavailable: 'Server tidak bisa dihubungi. Hanya analisis lokal yang ditampilkan.',
     engagement: 'Interaksi',
     curiosity: 'Penasaran',

@@ -18,7 +18,7 @@ const ui = {
   goodTimeNow: 'Good time to post now',
   bestTime: 'Best time: {when}',
   limitedScore: 'Less accurate in this language',
-  limitedScoreWhy: 'Most word checks only read English for now.',
+  limitedScoreWhy: 'The word checks only read English for now.',
   serverUnavailable: 'Server unavailable, showing local analysis only',
   engagement: 'Engagement',
   curiosity: 'Curiosity',
