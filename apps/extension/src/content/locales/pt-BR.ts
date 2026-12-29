@@ -17,7 +17,7 @@ export const ptBR: PanelTexts = {
     goodTimeNow: 'Boa hora para postar',
     bestTime: 'Melhor horário: {when}',
     limitedScore: 'Pontuação menos precisa neste idioma',
-    limitedScoreWhy: 'Por enquanto, a análise de palavras só entende inglês.',
+    limitedScoreWhy: 'Por enquanto, a maior parte da análise de palavras só entende inglês.',
     serverUnavailable: 'Servidor indisponível. Só a análise local está disponível.',
     engagement: 'Interação',
     curiosity: 'Curiosidade',
