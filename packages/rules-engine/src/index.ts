@@ -25,6 +25,7 @@ export type {
   TrainAccountResult,
 } from './forecast';
 export { buildContext } from './context';
+export { learnWeights, MIN_POSTS_TO_LEARN } from './learning';
 export { buildTimingData } from './timing';
 export { SCORING_CONTRACT } from './forecast/features';
 export { runAllSignals, signalPredictors } from './signals';
