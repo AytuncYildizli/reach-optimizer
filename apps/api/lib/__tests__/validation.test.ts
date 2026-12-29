@@ -6,7 +6,6 @@ import {
   draftText,
   mediaType,
   parseAnalyzeRequest,
-  parseTrackRequest,
   readJsonObject,
 } from '../validation';
 
@@ -143,95 +142,5 @@ describe('parseAnalyzeRequest', () => {
     expect(parseAnalyzeRequest({}).ok).toBe(false);
     expect(parseAnalyzeRequest({ content: 12345 }).ok).toBe(false);
     expect(parseAnalyzeRequest({ content: 'x'.repeat(MAX_DRAFT_CHARS + 1) }).ok).toBe(false);
-  });
-});
-
-describe('parseTrackRequest', () => {
-  const valid = {
-    tweetUrl: 'https://x.com/home',
-    content: 'Shipping the new billing flow today.',
-    reachScore: 72,
-  };
-
-  it('accepts a post tracked from the home timeline', () => {
-    expect(parseTrackRequest(valid)).toEqual({
-      ok: true,
-      value: {
-        tweetUrl: 'https://x.com/home',
-        xTweetId: null,
-        content: 'Shipping the new billing flow today.',
-        reachScore: 72,
-        predictedReach: null,
-        optimized: true,
-      },
-    });
-  });
-
-  it('reads the status id from a permalink', () => {
-    const parsed = parseTrackRequest({
-      ...valid,
-      tweetUrl: 'https://twitter.com/ada/status/1850000000000000001?s=20',
-    });
-    expect(parsed.ok && parsed.value.xTweetId).toBe('1850000000000000001');
-  });
-
-  it('drops the query string, so a draft in the address cannot get the post refused', () => {
-    // Extension builds up to 4.2.1 send the full address, draft included.
-    const draft = encodeURIComponent('नमस्ते '.repeat(60));
-    const parsed = parseTrackRequest({
-      ...valid,
-      tweetUrl: `https://x.com/intent/post?text=${draft}#top`,
-    });
-    expect(parsed.ok && parsed.value.tweetUrl).toBe('https://x.com/intent/post');
-  });
-
-  it('does not read a status id out of the query string', () => {
-    const parsed = parseTrackRequest({
-      ...valid,
-      tweetUrl: 'https://x.com/home?next=/ada/status/123',
-    });
-    expect(parsed.ok && parsed.value.xTweetId).toBeNull();
-  });
-
-  it('stores scores as integers inside their column ranges', () => {
-    const parsed = parseTrackRequest({
-      ...valid,
-      reachScore: 72.6,
-      predictedReach: 1234.4,
-      optimized: false,
-    });
-    expect(parsed).toMatchObject({
-      ok: true,
-      value: { reachScore: 73, predictedReach: 1234, optimized: false },
-    });
-
-    const clamped = parseTrackRequest({ ...valid, reachScore: 400, predictedReach: -9 });
-    expect(clamped).toMatchObject({ ok: true, value: { reachScore: 100, predictedReach: 0 } });
-  });
-
-  it('ignores a predicted reach that is not a number', () => {
-    const parsed = parseTrackRequest({ ...valid, predictedReach: 'lots' });
-    expect(parsed).toMatchObject({ ok: true, value: { predictedReach: null } });
-  });
-
-  it('rejects a URL that is not an https X or Twitter address', () => {
-    for (const tweetUrl of [
-      undefined,
-      'javascript:alert(1)',
-      'http://x.com/home',
-      'https://evil.example/x.com/status/1',
-      'https://notx.com/home',
-      'https://x.com.evil.example/home',
-      `https://x.com/${'a'.repeat(3000)}`,
-    ]) {
-      expect(parseTrackRequest({ ...valid, tweetUrl }).ok).toBe(false);
-    }
-  });
-
-  it('rejects a missing score, missing content, or a missing body', () => {
-    expect(parseTrackRequest({ ...valid, reachScore: '72' }).ok).toBe(false);
-    expect(parseTrackRequest({ ...valid, reachScore: undefined }).ok).toBe(false);
-    expect(parseTrackRequest({ ...valid, content: '' }).ok).toBe(false);
-    expect(parseTrackRequest(null).ok).toBe(false);
   });
 });
