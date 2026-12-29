@@ -38,6 +38,12 @@ describe('importAnalyticsCsv', () => {
     expect(posts(csv)[0]).toMatchObject({ impressions: 1500, likes: 12, createdAt: '2026-10-01T10:00:00.000Z' });
   });
 
+  it('reads dotted dates day first', () => {
+    const csv = 'metin;gösterim;tarih\nOne;5;12.05.2026\nTwo;5;25.05.2026 14:30\nThree;5;31.02.2026';
+    expect(posts(csv).map((post) => (post.undated ? null : post.createdAt)))
+      .toEqual(['2026-05-12T00:00:00.000Z', '2026-05-25T14:30:00.000Z', null]);
+  });
+
   it('takes the ID from the link when a spreadsheet damaged it', () => {
     const csv = 'Post id,Post text,Post Link,Impressions\n1.7E+18,Some post,https://x.com/me/status/1700000000000000000,10';
     expect(posts(csv)[0]!.id).toBe('1700000000000000000');

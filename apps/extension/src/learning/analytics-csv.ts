@@ -88,6 +88,13 @@ function timeFromId(id: string): number | null {
 function parseDate(raw: string): number | null {
   const value = raw.trim();
   if (!/\d{4}|\d[/.-]\d/.test(value)) return null;
+  // Spreadsheets in Turkey and much of Europe write 25.05.2026; Date.parse reads that month first.
+  const dotted = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (dotted) {
+    const [day, month, year, hour = 0, minute = 0, second = 0] = dotted.slice(1).map((part) => Number(part ?? 0)) as [number, number, number, number, number, number];
+    const at = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+    return at.getUTCDate() === day && at.getUTCMonth() === month - 1 ? at.getTime() : null;
+  }
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? null : ms;
 }
