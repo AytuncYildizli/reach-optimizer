@@ -41,7 +41,8 @@ const TR_INSULT_TO_YOU = '(?:mal|ezik|pislik|zavalli)';
 
 // Imperatives only: "yaz", "yazın", "yazınız", never "yazdım" or "yazmak".
 const TR_WRITE = '(?:yaz|birak|at)(?:in|iniz|abilirsiniz)?';
-const TR_DO = '(?:yap|at)(?:in|iniz|abilirsiniz)?';
+// A bare "at" is also English ("we repost at night"), so it has to end the clause.
+const TR_DO = String.raw`(?:yap(?:in|iniz|abilirsiniz)?|at(?:in|iniz|abilirsiniz)|at(?= ?(?:$|[^\p{L}\p{N}\s'"-])| ve ))`;
 const TR_RT = '(?:rt|retweet|retwit|repost)';
 const TR_WORD = String.raw`(?:["']?[^\s.!?]{1,20}["']? )?`;
 
@@ -98,7 +99,9 @@ const LEXICONS: Record<string, Lexicon> = {
         `yorum ${TR_WRITE}`,
         'yorum yap(?:in|iniz|abilirsiniz)?',
         `yorum(?:a|lara) ${TR_WORD}${TR_WRITE}`,
-        `asagi(?:ya)? ${TR_WORD}yaz(?:in|iniz|abilirsiniz)?`,
+        // Without -ya, "aşağı katta yazın" means summer.
+        'asagi yaz(?:in|iniz|abilirsiniz)?',
+        `asagiya ${TR_WORD}yaz(?:in|iniz|abilirsiniz)?`,
         '(?:arkadasini|arkadasinizi|arkadaslarini|arkadaslarinizi|birini) etiketle(?:yin|yiniz)?',
       ),
       promotes_shares: words(
