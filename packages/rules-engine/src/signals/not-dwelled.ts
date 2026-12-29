@@ -5,6 +5,7 @@ import {
   hasGenericOpener,
   hasHookWithoutPayoff,
   isWallOfText,
+  textLength,
 } from './_helpers';
 
 export const NOT_DWELLED_PENALTY = -6;
@@ -29,7 +30,7 @@ export function predictNotDwelled(ctx: PostContext): SignalScore {
       {
         name: 'weak_first_line',
         weight: -1,
-        test: (c) => c.firstLine.trim().length > 0 && c.firstLine.trim().length < 15,
+        test: (c) => c.firstLine.trim().length > 0 && textLength(c.firstLine.trim()) < 15,
       },
       {
         name: 'ai_slop_patterns',

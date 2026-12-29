@@ -17,7 +17,7 @@ export const es: PanelTexts = {
     goodTimeNow: 'Buen momento para publicar',
     bestTime: 'Mejor momento: {when}',
     limitedScore: 'Menor precisión en este idioma',
-    limitedScoreWhy: 'Por ahora, la revisión de palabras solo funciona en inglés.',
+    limitedScoreWhy: 'Por ahora, la mayoría de las revisiones de palabras solo funcionan en inglés.',
     serverUnavailable: 'Servidor no disponible. Solo se muestra el análisis local.',
     engagement: 'Interacción',
     curiosity: 'Curiosidad',

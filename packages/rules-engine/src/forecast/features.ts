@@ -150,7 +150,7 @@ function finite(n: number): number {
  * A new number hides the forecast until the server has refitted and the user
  * has an extension with the same number.
  */
-export const SCORING_CONTRACT = 1;
+export const SCORING_CONTRACT = 2;
 
 export interface ScoredPost {
   checklistScore: number;
@@ -232,7 +232,7 @@ export function buildFeatureRecord(parts: FeatureParts): Record<string, number> 
   rec.any_number_count = countMatches(text, '\\d+(?:\\.\\d+)?%?', 'g');
   rec.link_count = externalLinkCount(text);
   rec.has_link = rec.link_count > 0 ? 1 : 0;
-  rec.has_question = text.includes('?') ? 1 : 0;
+  rec.has_question = /[?？]/.test(text) ? 1 : 0;
   rec.has_image = parts.hasImage ? 1 : 0;
   rec.has_video = parts.hasVideo ? 1 : 0;
   rec.is_quote = parts.isQuote ? 1 : 0;

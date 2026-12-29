@@ -6,6 +6,7 @@ import type {
   SignalType,
   SubRule,
 } from '@reach/shared-types';
+import { hasListedWords } from './languages';
 
 export interface SubRuleDef {
   name: string;
@@ -89,7 +90,7 @@ export const URL_REGEX = /https?:\/\/\S+/i;
 // tones, flag letters and flag tags. One class with no "?" in it, so a long
 // run of "?" cannot make the pattern backtrack.
 const CLOSING_QUESTION =
-  /\?[\s!)\]"'”»\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u{1f1e6}-\u{1f1ff}\u{e0020}-\u{e007f}]*$/u;
+  /[?？][\s!！)\]"'”»）」』】\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u{1f1e6}-\u{1f1ff}\u{e0020}-\u{e007f}]*$/u;
 
 /** True when the post ends on a question. A link after the question does not count as more text. */
 export function endsWithQuestion(text: string): boolean {
@@ -110,29 +111,46 @@ export function containsAny(text: string, needles: string[]): boolean {
   return needles.some((n) => lower.includes(n));
 }
 
+// Scripts written without spaces between words.
+const UNSPACED = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+
 export function wordCount(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  return text.trim().split(/\s+/).filter(Boolean).reduce((sum, token) => {
+    if (!UNSPACED.test(token)) return sum + 1;
+    let words = 0;
+    for (const part of segmenter.segment(token)) if (part.isWordLike) words++;
+    return sum + Math.max(1, words);
+  }, 0);
+}
+
+const WIDE = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\u3000-\u303f\uff01-\uff60]/gu;
+
+/** Length for the scoring thresholds. Like X, it counts a Chinese, Japanese or Korean character twice. */
+export function textLength(text: string): number {
+  return text.length + (text.match(WIDE)?.length ?? 0);
 }
 
 export function hasOpinionMarker(text: string): boolean {
   return /\b(I think|in my opinion|hot take|unpopular opinion|truth is|the reality is|here'?s the truth|controversial|nobody talks about|change my mind)\b/i.test(
     text,
-  );
+  ) || hasListedWords(text, 'opinion');
 }
 
 export function hasControversyMarker(text: string): boolean {
   return /\b(actually|wrong|overrated|underrated|hate to say|controversial|disagree|but actually)\b/i.test(
     text,
-  );
+  ) || hasListedWords(text, 'controversy');
 }
 
 export function hasAphoristicShape(text: string): boolean {
   const trimmed = text.trim();
-  if (trimmed.length > 200) return false;
-  if (trimmed.length < 20) return false;
+  const length = textLength(trimmed);
+  if (length > 200) return false;
+  if (length < 20) return false;
   // Short, single-sentence, declarative, no questions
-  const sentences = trimmed.split(/[.!?]\s+/).filter(Boolean);
-  return sentences.length <= 2 && !trimmed.includes('?');
+  const sentences = trimmed.split(/[.!?]\s+|[。！？]\s*/).filter(Boolean);
+  return sentences.length <= 2 && !/[?？]/.test(trimmed);
 }
 
 export function hasListShape(text: string): boolean {
@@ -158,7 +176,7 @@ export function hasParagraphBreaks(text: string): boolean {
 
 export function isWallOfText(text: string): boolean {
   const trimmed = text.trim();
-  return trimmed.length > 300 && !hasParagraphBreaks(trimmed);
+  return textLength(trimmed) > 300 && !hasParagraphBreaks(trimmed);
 }
 
 const PAYOFF_MARKERS =
@@ -254,13 +272,13 @@ export function repeatedWordsSpam(text: string): boolean {
 export function aggressiveTone(text: string): boolean {
   return /\b(idiot|moron|stupid|garbage|trash|kys|loser|pathetic|braindead|delusional)\b/i.test(
     text,
-  );
+  ) || hasListedWords(text, 'insult');
 }
 
 export function adHominem(text: string): boolean {
   return /\byou(?:'re| are)\s+(an?\s+)?(idiot|moron|stupid|delusional|pathetic|loser|braindead)\b/i.test(
     text,
-  );
+  ) || hasListedWords(text, 'directInsult');
 }
 
 export function selfPromoRatio(text: string): number {
