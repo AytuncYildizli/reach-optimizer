@@ -38,7 +38,7 @@ export const tr: PanelTexts = {
     copied: 'Kopyalandı',
     alreadyStrong: 'Tweetin zaten güçlü',
     alreadyStrongDetail: 'AI daha yüksek puan alan bir hali bulamadı. İçeriği değiştir ya da bir soru ekle.',
-    needKey: 'Bunu kullanmak için uzantının Settings sekmesinden bir AI seç.',
+    needKey: 'Bunu kullanmak için uzantının Settings sekmesine Anthropic API anahtarını ekle.',
     localSignedOut: 'Bilgisayarındaki AI programında giriş yapılmamış. Terminalde açıp giriş yap, sonra tekrar dene.',
     localNoAnswer: 'Bilgisayarındaki AI programı cevap vermedi. Uzantının Settings sekmesinden test et.',
     aiNoAnswer: 'Claude işe yarar bir cevap vermedi. Tekrar dene ya da uzantının Settings sekmesinden anahtarını test et.',

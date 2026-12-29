@@ -5,7 +5,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { ask, encode } from './host.mjs';
+import { ask, discover, encode } from './host.mjs';
 
 const here = import.meta.dirname;
 const dir = mkdtempSync(join(tmpdir(), 'reachos-test-'));
@@ -85,6 +85,16 @@ test('closing the connection stops the AI', async () => {
   child.stdin.end();
   await new Promise((resolve) => child.on('close', resolve));
   assert.throws(() => process.kill(Number(readFileSync(pidFile, 'utf8')), 0));
+});
+
+test('the packaged helper finds programs in the usual places', () => {
+  const user = join(dir, 'user');
+  assert.deepEqual(discover(user, []), { claude: null, codex: null });
+  for (const v of ['v9.0.0', 'v22.1.0']) {
+    mkdirSync(join(user, '.nvm/versions/node', v, 'bin'), { recursive: true });
+    copyFileSync(program('found', ''), join(user, '.nvm/versions/node', v, 'bin/claude'));
+  }
+  assert.equal(discover(user, []).claude, join(user, '.nvm/versions/node/v22.1.0/bin/claude'));
 });
 
 const home = join(dir, "it's home");

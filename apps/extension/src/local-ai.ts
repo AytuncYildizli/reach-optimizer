@@ -8,6 +8,12 @@
 const HELPER = 'com.reachos.local_ai';
 const PERMISSION = { permissions: ['nativeMessaging'] } satisfies chrome.permissions.Permissions;
 
+/**
+ * Download address of the signed macOS installer (tools/local-ai/package-macos.sh).
+ * While it is empty, only unpacked builds offer the local programs.
+ */
+export const INSTALLER_URL: string = '';
+
 export const LOCAL_PROGRAMS = { claude: 'Claude Code', codex: 'Codex' } as const;
 export type LocalProgram = keyof typeof LOCAL_PROGRAMS;
 
@@ -26,11 +32,16 @@ export async function getLocalProgram(): Promise<LocalProgram | null> {
   return typeof aiProvider === 'string' && Object.hasOwn(LOCAL_PROGRAMS, aiProvider) ? (aiProvider as LocalProgram) : null;
 }
 
-/** The programs the helper can run on this system, as in tools/local-ai/install.mjs. */
-export async function supportedPrograms(): Promise<LocalProgram[]> {
+/**
+ * The programs the helper can run on this system, as in tools/local-ai/install.mjs.
+ * Without an installer for this system only developers see them: builds loaded
+ * unpacked have no update_url.
+ */
+export async function supportedPrograms(installerUrl = INSTALLER_URL): Promise<LocalProgram[]> {
   const { os } = await chrome.runtime.getPlatformInfo();
-  if (os === 'mac') return ['claude', 'codex'];
-  return os === 'linux' ? ['claude'] : [];
+  const developer = !chrome.runtime.getManifest().update_url;
+  if (os === 'mac') return installerUrl || developer ? ['claude', 'codex'] : [];
+  return os === 'linux' && developer ? ['claude'] : [];
 }
 
 /** Call from a click. Chrome shows its question only then. */
@@ -44,7 +55,7 @@ async function send<T>(message: object): Promise<LocalAnswer<T>> {
     return (await chrome.runtime.sendNativeMessage(HELPER, message)) as LocalAnswer<T>;
   } catch {
     // Not installed, installed for another extension ID, or its Node.js is gone.
-    // Running the setup command again fixes all three.
+    // Installing it again fixes all three.
     return { ok: false, error: 'no_helper' };
   }
 }

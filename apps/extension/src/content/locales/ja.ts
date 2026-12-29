@@ -38,7 +38,7 @@ export const ja: PanelTexts = {
     copied: 'コピーしました',
     alreadyStrong: 'このポストはもう十分に良いです',
     alreadyStrongDetail: 'AIでは、今よりスコアが上がる案が見つかりませんでした。内容を変えるか、質問を加えてみてください。',
-    needKey: '使うには、拡張機能のポップアップの「Settings」でAIを選んでください。',
+    needKey: '使うには、拡張機能のポップアップの「Settings」でAnthropicのAPIキーを入力してください。',
     localSignedOut: 'パソコンのAIプログラムにログインしていません。ターミナルで開いてログインしてから、もう一度試してください。',
     localNoAnswer: 'パソコンのAIプログラムから回答がありませんでした。拡張機能のポップアップの「Settings」でテストしてください。',
     aiNoAnswer: 'Claudeから有効な回答が得られませんでした。もう一度試すか、拡張機能のポップアップの「Settings」でAPIキーをテストしてください。',

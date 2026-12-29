@@ -38,7 +38,7 @@ export const id: PanelTexts = {
     copied: 'Tersalin',
     alreadyStrong: 'Postinganmu sudah bagus',
     alreadyStrongDetail: 'AI tidak menemukan versi dengan skor lebih tinggi. Coba ubah isinya atau tambahkan pertanyaan.',
-    needKey: 'Untuk memakai fitur ini, pilih AI di tab Settings pada pop-up ekstensi.',
+    needKey: 'Untuk memakai fitur ini, masukkan kunci API Anthropic di tab Settings pada pop-up ekstensi.',
     localSignedOut: 'Program AI di komputermu belum login. Buka di terminal, login, lalu coba lagi.',
     localNoAnswer: 'Program AI di komputermu tidak menjawab. Uji di tab Settings pada pop-up ekstensi.',
     aiNoAnswer: 'Claude tidak memberi jawaban yang bisa dipakai. Coba lagi, atau uji kunci API-mu di tab Settings pada pop-up ekstensi.',

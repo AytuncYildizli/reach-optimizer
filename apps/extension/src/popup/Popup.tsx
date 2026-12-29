@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { LOCALES } from '../content/i18n';
-import { LOCAL_PROGRAMS, getLocalProgram, requestLocalPermission, supportedPrograms, type LocalProgram } from '../local-ai';
-import { LocalAi } from './LocalAi';
+import { INSTALLER_URL, LOCAL_PROGRAMS, getLocalProgram, requestLocalPermission, supportedPrograms, type LocalProgram } from '../local-ai';
+import { ConnectComputer, LocalAi } from './LocalAi';
 import { formatNumber, metricLabels, type TrackedTweet } from './tracked-tweets';
 
 const DEFAULT_API_BASE = 'https://reach-optimizer.vercel.app';
@@ -436,12 +436,13 @@ function SettingsTab() {
             ? 'Rewrites and first replies use the program on this computer.'
             : hasKey
             ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly.'
-            : 'Choose how AI features run below: with your Anthropic API key, Claude Code or Codex.'}
+            : 'Add your Anthropic API key below to unlock AI features. Your key stays in your browser.'}
           {mode === 'byok' && ' Your drafts are not sent to our servers. If you are signed in, the posts you publish are, for your reach forecast.'}
         </div>
       </div>
 
-      <label style={{ display: 'block', marginBottom: 12, fontSize: 13, fontWeight: 700 }}>
+      {INSTALLER_URL && !program && programs.length > 0 && <ConnectComputer onPick={handleProgram} />}
+      {(program || (programs.length > 0 && !INSTALLER_URL)) && <label style={{ display: 'block', marginBottom: 12, fontSize: 13, fontWeight: 700 }}>
         AI runs with
         <select
           value={program ?? ''}
@@ -449,9 +450,9 @@ function SettingsTab() {
           style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', border: '1px solid #ddd', borderRadius: 8, fontSize: 12, background: '#fff', color: 'inherit' }}
         >
           <option value="">My Anthropic API key</option>
-          {programs.map((id) => <option key={id} value={id}>{LOCAL_PROGRAMS[id]} on this computer</option>)}
+          {(programs.length > 0 || !program ? programs : [program]).map((id) => <option key={id} value={id}>{LOCAL_PROGRAMS[id]} on this computer</option>)}
         </select>
-      </label>
+      </label>}
       {program && <LocalAi key={program} program={program} />}
 
       {/* Anthropic API Key (primary BYOK) */}

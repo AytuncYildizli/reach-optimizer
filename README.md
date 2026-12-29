@@ -44,22 +44,34 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 - **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
-#### Use Claude Code or Codex instead of an API key
+#### Use Claude Code or Codex instead of an API key (for developers)
 
-If you already use Claude Code or Codex on your computer, rewrites and first replies can run through it, with your own sign-in and plan. Choose it in the extension popup under **Settings → AI runs with**. Chrome asks for permission, then the popup shows a command to run once:
+Rewrites and first replies can run through the Claude Code or Codex you already use, with your own sign-in and plan. Until a signed installer is published, this option appears only in an unpacked build of the extension.
+
+An extension cannot start programs, so install the small helper ([`tools/local-ai`](tools/local-ai)) once. Take the extension ID from `chrome://extensions`:
 
 ```bash
-(cd "$(mktemp -d)" && git clone -q --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git . && node tools/local-ai/install.mjs)
+node tools/local-ai/install.mjs --extension-id <your-extension-id>
 ```
 
-An extension cannot start programs, so this installs a small helper ([`tools/local-ai`](tools/local-ai)) that Chrome starts when you press a button. Run the command again to update it, or after you install another AI program.
+Then choose the program in the extension popup under **Settings → AI runs with** and allow Chrome's request. Run the command again to update the helper, or after you install another AI program.
 
 - The helper runs the `claude` or `codex` program you installed. It never reads or stores your sign-in, and it only answers the ReachOS extension.
 - Your draft is the only thing the AI gets. Claude Code runs without tools. Codex runs with its tools off and with personal files and the network blocked; if a tool runs anyway, the answer is dropped.
 - AI runs on a click only. The automatic AI check stays off, and drafts are not sent to the ReachOS server.
 - It needs Node.js 20 or newer. Tested on macOS. On Linux only Claude Code is offered, and that is untested. Windows is not supported yet.
-- For an unpacked build, copy the command from the popup: it includes your extension ID.
-- To remove it, run the same command with `--uninstall` after `install.mjs`.
+- To remove it, run `node tools/local-ai/install.mjs --uninstall`.
+
+**Publishing the macOS installer (maintainers).** `tools/local-ai/package-macos.sh` bundles Node.js with the helper, signs both and notarizes the `.pkg`. It needs a "Developer ID Application" and a "Developer ID Installer" certificate, a standalone `node` binary from nodejs.org (join the arm64 and x64 ones with `lipo -create` for one universal installer), and a one-time `xcrun notarytool store-credentials reachos`.
+
+```bash
+DEVELOPER_ID_APP="Developer ID Application: Name (TEAMID)" \
+DEVELOPER_ID_INSTALLER="Developer ID Installer: Name (TEAMID)" \
+NOTARY_PROFILE=reachos NODE_BINARY=/path/to/node \
+tools/local-ai/package-macos.sh
+```
+
+Add `EXTRA_EXTENSION_ID=<id>` to try the installer with an unpacked build. Then upload the `.pkg` and set `INSTALLER_URL` in `apps/extension/src/local-ai.ts` to its address. Settings on macOS then show **Connect my computer**. The packaged helper registers for Chrome, Chromium and Edge and looks for `claude` and `codex` in the usual install folders.
 
 ### Smart Signals
 - **Trending Alignment** - Detects when your tweet matches trending topics (+5 bonus)
@@ -391,7 +403,7 @@ reach-optimizer/
 # All tests (410 passing: 165 rules-engine, 52 ai-checks, 106 api, 87 extension)
 pnpm test
 
-# Local AI helper (7 tests, no install needed)
+# Local AI helper (8 tests, no install needed)
 node --test tools/local-ai/host.test.mjs
 
 # Rules engine only (165 tests)

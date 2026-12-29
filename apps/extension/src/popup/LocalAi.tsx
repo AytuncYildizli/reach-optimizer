@@ -1,11 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LOCAL_PROGRAMS, askLocal, localStatus, requestLocalPermission, type LocalError, type LocalProgram } from '../local-ai';
-
-const STORE_ID = 'ligaanjkjpgaieabfmbeecehhhfoiecf';
-// A new temporary folder each time, so the command can be run again.
-const SETUP =
-  '(cd "$(mktemp -d)" && git clone -q --depth 1 https://github.com/AytuncYildizli/reach-optimizer.git . && node tools/local-ai/install.mjs' +
-  (chrome.runtime.id === STORE_ID ? ')' : ` --extension-id ${chrome.runtime.id})`);
+import { INSTALLER_URL, LOCAL_PROGRAMS, askLocal, localStatus, requestLocalPermission, type LocalError, type LocalProgram } from '../local-ai';
 
 const ERRORS: readonly string[] = ['no_permission', 'no_helper', 'not_installed', 'signed_out', 'timeout'] satisfies LocalError[];
 const known = (error: LocalError): LocalError => (ERRORS.includes(error) ? error : 'failed');
@@ -20,7 +14,6 @@ const buttonStyle: React.CSSProperties = {
 /** Setup and test for the program chosen in Settings. */
 export function LocalAi({ program }: { program: LocalProgram }) {
   const [state, setState] = useState<State>('checking');
-  const [copied, setCopied] = useState(false);
   const name = LOCAL_PROGRAMS[program];
 
   const check = useCallback(async () => {
@@ -43,12 +36,6 @@ export function LocalAi({ program }: { program: LocalProgram }) {
     setState(answer.ok ? 'works' : known(answer.error));
   };
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(SETUP);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const needsSetup = state === 'no_helper' || state === 'not_installed';
   const good = state === 'ready' || state === 'works';
   const message: Record<State, string> = {
@@ -56,8 +43,10 @@ export function LocalAi({ program }: { program: LocalProgram }) {
     ready: `${name} is set up. Press Test to see if it answers.`,
     works: `${name} answered. AI features are on.`,
     no_permission: 'Chrome has to let ReachOS talk to a program on this computer.',
-    no_helper: 'One step left. Run this command in a terminal. It needs Node.js 20 or newer.',
-    not_installed: `${name} was not found on this computer. Install it, sign in, then run this command again.`,
+    no_helper: INSTALLER_URL
+      ? 'The ReachOS helper is not installed. Open the installer, then check again.'
+      : 'The ReachOS helper is not installed. See "Use Claude Code or Codex" in the ReachOS README.',
+    not_installed: `${name} was not found on this computer. Install it and sign in, then check again.`,
     signed_out: `${name} is not signed in. Open it in a terminal, sign in, then test again.`,
     timeout: `${name} did not answer within a minute. Try again.`,
     failed: `${name} gave an error. Update it, then test again.`,
@@ -77,10 +66,9 @@ export function LocalAi({ program }: { program: LocalProgram }) {
       {state === 'no_permission' && <button style={buttonStyle} onClick={() => void requestLocalPermission()}>Allow</button>}
       {needsSetup && (
         <>
-          <code style={{ display: 'block', marginTop: 6, padding: 8, background: '#f5f5f5', borderRadius: 8, fontSize: 10, lineHeight: 1.5, overflowWrap: 'anywhere', userSelect: 'all' }}>
-            {SETUP}
-          </code>
-          <button style={buttonStyle} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy command'}</button>
+          {INSTALLER_URL && state === 'no_helper' && (
+            <button style={buttonStyle} onClick={() => void chrome.tabs.create({ url: INSTALLER_URL })}>Download installer</button>
+          )}
           <button style={buttonStyle} onClick={() => void check()}>Check again</button>
         </>
       )}
@@ -92,6 +80,50 @@ export function LocalAi({ program }: { program: LocalProgram }) {
         own sign-in and plan. ReachOS cannot see that sign-in. AI runs only when you press a button, so the automatic AI
         check is off.
       </p>
+    </div>
+  );
+}
+
+/** Asks Chrome for permission, downloads the installer if the helper is missing, then lists what it found. */
+export function ConnectComputer({ onPick }: { onPick: (program: LocalProgram) => void }) {
+  const [found, setFound] = useState<LocalProgram[] | null>(null);
+  const [waiting, setWaiting] = useState(false);
+
+  const check = async (download: boolean) => {
+    const status = await localStatus();
+    if (status.ok) {
+      setWaiting(false);
+      setFound((Object.keys(LOCAL_PROGRAMS) as LocalProgram[]).filter((id) => status[id]));
+    } else if (status.error === 'no_helper') {
+      setWaiting(true);
+      if (download) void chrome.tabs.create({ url: INSTALLER_URL });
+    }
+  };
+
+  useEffect(() => {
+    // Opening the download closes the popup, so look again when it reopens.
+    void check(false);
+  }, []);
+
+  if (found) {
+    return (
+      <div style={{ marginBottom: 12, fontSize: 12 }}>
+        {found.length === 0 && <p role="status">Neither Claude Code nor Codex was found on this computer.</p>}
+        {found.map((id) => (
+          <button key={id} style={buttonStyle} onClick={() => onPick(id)}>Use {LOCAL_PROGRAMS[id]}</button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginBottom: 12, fontSize: 12 }}>
+      {waiting && <p role="status">Open the downloaded installer, then come back here.</p>}
+      <button
+        style={buttonStyle}
+        onClick={async () => { if (await requestLocalPermission()) await check(!waiting); }}
+      >
+        {waiting ? 'Check again' : 'Connect my computer'}
+      </button>
     </div>
   );
 }

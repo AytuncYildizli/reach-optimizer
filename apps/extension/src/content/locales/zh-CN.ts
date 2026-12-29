@@ -38,7 +38,7 @@ export const zhCN: PanelTexts = {
     copied: '已复制',
     alreadyStrong: '这条帖子已经很好了',
     alreadyStrongDetail: 'AI 没找到分数更高的写法。可以换换内容，或者加一个问题。',
-    needKey: '要使用这个功能，请在扩展弹窗的 Settings 里选择一个 AI。',
+    needKey: '要使用这个功能，请在扩展弹窗的 Settings 里填入你的 Anthropic API 密钥。',
     localSignedOut: '你电脑上的 AI 程序还没登录。在终端里打开它，登录后再试。',
     localNoAnswer: '你电脑上的 AI 程序没有回应。请在扩展弹窗的 Settings 里测试。',
     aiNoAnswer: 'Claude 没有给出可用的回答。请重试，或在扩展弹窗的 Settings 里测试密钥。',

@@ -7,7 +7,7 @@
 //
 // The text comes from a web page, so the AI gets no tools and no access to files.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -150,8 +150,32 @@ export function encode(message) {
   return Buffer.concat([length, body]);
 }
 
+/**
+ * The macOS installer runs for every user and cannot see their PATH, so the
+ * helper it installs looks in the usual places each time it starts.
+ */
+export function discover(home = homedir(), system = ['/opt/homebrew/bin', '/usr/local/bin']) {
+  const nvm = join(home, '.nvm/versions/node');
+  const versions = existsSync(nvm) ? readdirSync(nvm).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })) : [];
+  const dirs = [
+    ...['.local/bin', '.claude/local', '.npm-global/bin', '.bun/bin', '.volta/bin'].map((d) => join(home, d)),
+    ...system,
+    ...versions.map((v) => join(nvm, v, 'bin')),
+  ];
+  const find = (name) => dirs.map((d) => join(d, name)).find((file) => {
+    try {
+      accessSync(file, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }) ?? null;
+  return { claude: find('claude'), codex: process.platform === 'darwin' ? find('codex') : null };
+}
+
 function main() {
-  const config = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'config.json'), 'utf8'));
+  const saved = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'config.json'), 'utf8'));
+  const config = saved.discover ? discover() : saved;
   const abort = new AbortController();
   let buffer = Buffer.alloc(0);
   let started = false;
