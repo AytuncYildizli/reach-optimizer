@@ -1,4 +1,5 @@
 import type { PostContext, TweetInput } from '@reach/shared-types';
+import { textLength } from './signals/_helpers';
 
 const URL_REGEX = /https?:\/\/\S+/i;
 
@@ -17,7 +18,8 @@ export function buildContext(input: TweetInput): PostContext {
     (input.mediaType === 'image' || input.mediaType === 'gif' || input.mediaType === undefined);
   const hasVideo = input.hasMedia && input.mediaType === 'video';
   const hasUrl = URL_REGEX.test(text);
-  const hasClickable = hasUrl || text.length > 280;
+  const charCount = textLength(text);
+  const hasClickable = hasUrl || charCount > 280;
 
   return {
     text,
@@ -31,7 +33,7 @@ export function buildContext(input: TweetInput): PostContext {
     isQuoteTweet: input.isQuoteTweet ?? false,
     quotedText: input.quotedText ?? '',
     quotedHasVideo: input.quotedMediaType === 'video',
-    charCount: text.length,
+    charCount,
     lineCount: lines.length,
     // `postsToday` is optional on the wire; -1 sentinel means "extension did
     // not report it", which `post_frequency` reads as non-applicable.

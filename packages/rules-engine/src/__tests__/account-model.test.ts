@@ -272,3 +272,18 @@ describe('reach CLI', () => {
     expect(scored).not.toContain('rewritten');
   });
 });
+
+describe('follower count', () => {
+  it('is kept on the model and used when a draft is scored', () => {
+    const posts = signalPosts().map((p, i) => ({ ...p, followerCount: 1000 + i }));
+    const { model } = trainAccountModel(posts, TRAIN);
+    expect(model.followerCount).toBe(1179);
+
+    const only = { ...model, status: 'calibrated' as const, loss: 'squared' as const, predictTarget: 'relative' as const, shrinkK: 1,
+      featureNames: ['log1p_followers'], mean: [Math.log1p(1179)], std: [1], weights: [0.5], intercept: 0, boost: null };
+    const now = new Date('2026-06-02T09:00:00.000Z');
+    const range = (followerCount: number) => score('signal note 999 plain for the log', { model: { ...only, followerCount }, now }).range;
+    expect(range(5000)).not.toBeNull();
+    expect(range(5000)).not.toEqual(range(1179));
+  });
+});

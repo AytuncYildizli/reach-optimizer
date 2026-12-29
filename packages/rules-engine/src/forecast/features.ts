@@ -150,7 +150,7 @@ function finite(n: number): number {
  * A new number hides the forecast until the server has refitted and the user
  * has an extension with the same number.
  */
-export const SCORING_CONTRACT = 1;
+export const SCORING_CONTRACT = 2;
 
 export interface ScoredPost {
   checklistScore: number;

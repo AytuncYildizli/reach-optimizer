@@ -93,8 +93,15 @@ const CLOSING_QUESTION =
 
 /** True when the post ends on a question. A link after the question does not count as more text. */
 export function endsWithQuestion(text: string): boolean {
+  // A keycap emoji ("1️⃣") starts with a plain digit, so it cannot join the class above.
+  const post = text.replace(/[0-9#*]\ufe0f?\u20e3/g, ' ').trim();
   // The link pattern takes a "?" typed right after a link with it, so the post is read both ways.
-  return CLOSING_QUESTION.test(text.trim()) || CLOSING_QUESTION.test(stripUrls(text).trim());
+  return CLOSING_QUESTION.test(post) || CLOSING_QUESTION.test(stripUrls(post).trim());
+}
+
+/** Length for the scoring thresholds. Like X, it counts every link as 23 characters. */
+export function textLength(text: string): number {
+  return text.replace(/https?:\/\/[!-~]*[\w/=#&%+-]/g, 'x'.repeat(23)).length;
 }
 export const SECOND_PERSON_REGEX = /\b(you|your|you're|yourself)\b/i;
 export const FIRST_PERSON_REGEX = /\bI(?:'m|'ve| )/;
@@ -128,8 +135,9 @@ export function hasControversyMarker(text: string): boolean {
 
 export function hasAphoristicShape(text: string): boolean {
   const trimmed = text.trim();
-  if (trimmed.length > 200) return false;
-  if (trimmed.length < 20) return false;
+  const length = textLength(trimmed);
+  if (length > 200) return false;
+  if (length < 20) return false;
   // Short, single-sentence, declarative, no questions
   const sentences = trimmed.split(/[.!?]\s+/).filter(Boolean);
   return sentences.length <= 2 && !trimmed.includes('?');
@@ -158,7 +166,7 @@ export function hasParagraphBreaks(text: string): boolean {
 
 export function isWallOfText(text: string): boolean {
   const trimmed = text.trim();
-  return trimmed.length > 300 && !hasParagraphBreaks(trimmed);
+  return textLength(trimmed) > 300 && !hasParagraphBreaks(trimmed);
 }
 
 const PAYOFF_MARKERS =

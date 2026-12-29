@@ -11,6 +11,7 @@ import { SCORING_CONTRACT, scorePost } from '../forecast/features';
  */
 const FINGERPRINTS: Record<number, string> = {
   1: '7d09df87e4ecfc78',
+  2: '69cac0b8b2135597',
 };
 
 const POSTS = [
@@ -33,6 +34,8 @@ const POSTS = [
   'Which editor do you use every day? 👇',
   'Team tabs or team spaces?',
   'Our team shipped $10000000 in invoices. You’re not ready for this.',
+  'Our new report is out https://example.com/report?utm_campaign=' + 'a'.repeat(320),
+  'Which one would you pick? 1️⃣',
 ];
 
 function fingerprint(): string {

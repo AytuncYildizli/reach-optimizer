@@ -7,6 +7,7 @@ function shareStorage() {
   const data: Record<string, unknown> = {};
   const listeners: ChangeListener[] = [];
   let readsMayFinish: Promise<void> = Promise.resolve();
+  let changesLag = false;
   vi.stubGlobal('chrome', {
     storage: {
       local: {
@@ -18,7 +19,9 @@ function shareStorage() {
         set: async (items: Record<string, unknown>) => {
           Object.assign(data, items);
           const changes = Object.fromEntries(Object.entries(items).map(([key, newValue]) => [key, { newValue }]));
-          for (const listener of listeners) listener(changes, 'local');
+          const tell = () => { for (const listener of listeners) listener(changes, 'local'); };
+          if (changesLag) setTimeout(tell, 0);
+          else tell();
         },
       },
       onChanged: { addListener: (listener: ChangeListener) => listeners.push(listener) },
@@ -26,6 +29,10 @@ function shareStorage() {
   });
   return {
     data,
+    /** Delivers change events later, as the browser does between tabs. */
+    delayChanges(): void {
+      changesLag = true;
+    },
     /** Reads started from now on finish only when the returned function is called. */
     holdReads(): () => void {
       let release = () => {};
@@ -79,6 +86,20 @@ describe('posts today', () => {
     expect(Object.values(storage.data)).toEqual([7]);
   });
 
+  it('counts both posts when two tabs post at the same instant', async () => {
+    const first = await openTab();
+    const second = await openTab();
+
+    storage.delayChanges();
+
+    await Promise.all([first.incrementPostsToday(), second.incrementPostsToday()]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(Object.values(storage.data)).toEqual([2]);
+    expect(first.getPostsToday()).toBe(2);
+    expect(second.getPostsToday()).toBe(2);
+  });
+
   it('shows a tab the posts made in another tab', async () => {
     const first = await openTab();
     const second = await openTab();
@@ -95,6 +116,7 @@ describe('posts today', () => {
     const second = await import('./posts-today');
     const loading = second.primePostsToday();
 
+    storage.holdReads()();
     await first.incrementPostsToday();
     finishReads();
     await loading;
