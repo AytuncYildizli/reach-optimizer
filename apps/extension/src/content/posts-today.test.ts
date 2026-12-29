@@ -107,6 +107,14 @@ describe('posts today', () => {
     expect(second.getPostsToday()).toBe(2);
   });
 
+  it('still counts where Web Locks are missing', async () => {
+    vi.stubGlobal('navigator', {});
+    const tab = await openTab();
+
+    await Promise.all([tab.incrementPostsToday(), tab.incrementPostsToday()]);
+    expect(Object.values(storage.data)).toEqual([2]);
+  });
+
   it('shows a tab the posts made in another tab', async () => {
     const first = await openTab();
     const second = await openTab();
