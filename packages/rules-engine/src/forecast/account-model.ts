@@ -225,6 +225,7 @@ export function trainAccountModel(posts: HistoryPost[], options: TrainAccountOpt
     latestPostAt: prepared.nextContext.latestPostAt,
     recentPostAts: prepared.nextContext.recentPostAts,
     recentTopics: prepared.nextContext.recentTopics,
+    followerCount: prepared.nextContext.followerCount,
     trailingSelfReplies: prepared.nextContext.trailingSelfReplies,
     breakout: breakoutHead(prepared.rows, trainFraction, fit.featureNames, fit.lambda),
     topWeights,
@@ -354,7 +355,7 @@ function draftFeatures(
     postsLast24h,
     baselineImpressions: baseline,
     baselineEngagement: model.baselineEngagement ?? 0,
-    followerCount: null,
+    followerCount: model.followerCount ?? null,
     selfReply: isThread,
   });
   const ewma = kindEwma(model, isQuote, isThread);

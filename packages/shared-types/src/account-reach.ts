@@ -94,6 +94,8 @@ export interface AccountReachModel {
   latestPostAt: string | null;
   recentPostAts: string[];
   recentTopics: string[];
+  /** The account's newest known follower count. Drafts are scored with it. */
+  followerCount?: number | null;
   /** Largest |standardized weights| of the shipped fit. */
   topWeights: Array<{ name: string; weight: number }>;
   /** Train-slice comparison that chose `config`. The holdout is not in this table. */

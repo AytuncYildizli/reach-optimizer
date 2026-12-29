@@ -547,6 +547,7 @@ export function runBacktest(posts: HistoryPost[], options: BacktestOptions = {})
     latestPostAt: prepared.nextContext.latestPostAt,
     recentPostAts: prepared.nextContext.recentPostAts,
     recentTopics: prepared.nextContext.recentTopics,
+    followerCount: prepared.nextContext.followerCount,
     impressions: impressions.shipped,
     engagement: engagement.shipped,
     validation: {

@@ -94,9 +94,12 @@ const CLOSING_QUESTION =
 
 /** True when the post ends on a question. A link after the question does not count as more text. */
 export function endsWithQuestion(text: string): boolean {
+  // A keycap emoji ("1️⃣") starts with a plain digit, so it cannot join the class above.
+  const post = text.replace(/[0-9#*]\ufe0f?\u20e3/g, ' ').trim();
   // The link pattern takes a "?" typed right after a link with it, so the post is read both ways.
-  return CLOSING_QUESTION.test(text.trim()) || CLOSING_QUESTION.test(stripUrls(text).trim());
+  return CLOSING_QUESTION.test(post) || CLOSING_QUESTION.test(stripUrls(post).trim());
 }
+
 export const SECOND_PERSON_REGEX = /\b(you|your|you're|yourself)\b/i;
 export const FIRST_PERSON_REGEX = /\bI(?:'m|'ve| )/;
 export const NUMBER_REGEX = /\$[\d,]+|\d+%|\b\d{2,}\b/;
@@ -126,9 +129,13 @@ export function wordCount(text: string): number {
 
 const WIDE = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\u3000-\u303f\uff01-\uff60]/gu;
 
-/** Length for the scoring thresholds. Like X, it counts a Chinese, Japanese or Korean character twice. */
+/**
+ * Length for the scoring thresholds. Like X, it counts every link as 23
+ * characters and a Chinese, Japanese or Korean character twice.
+ */
 export function textLength(text: string): number {
-  return text.length + (text.match(WIDE)?.length ?? 0);
+  const counted = text.replace(/https?:\/\/[!-~]*[\w/=#&%+-]/g, 'x'.repeat(23));
+  return counted.length + (counted.match(WIDE)?.length ?? 0);
 }
 
 export function hasOpinionMarker(text: string): boolean {

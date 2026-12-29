@@ -1,5 +1,5 @@
 import type { PostContext, SignalScore } from '@reach/shared-types';
-import { buildSignalScore } from './_helpers';
+import { buildSignalScore, textLength } from './_helpers';
 
 export const QUOTED_CLICK_MAX = 3;
 
@@ -22,7 +22,7 @@ export function predictQuotedClick(ctx: PostContext): SignalScore {
       {
         name: 'adds_context_to_quote',
         weight: 1,
-        test: (c) => c.charCount > 40 && c.text.trim().length < c.quotedText.length * 1.5,
+        test: (c) => c.charCount > 40 && textLength(c.text.trim()) < textLength(c.quotedText) * 1.5,
       },
     ],
     suggestionWhenLow:

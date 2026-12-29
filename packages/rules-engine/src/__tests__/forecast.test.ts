@@ -265,6 +265,20 @@ describe('time-split model', () => {
     }
   });
 
+  it('scores drafts with the newest follower count the model was trained on', () => {
+    const posts = series(110, (i) => (i % 2 === 0 ? 10_000 : 2_500), (i) => (i % 2 === 0 ? richText(i) : plainText(i)))
+      .map((p, i) => ({ ...p, followerCount: 1000 + i }));
+    const { snapshot } = runBacktest(posts, { timezone: 'UTC', asOf, minAgeDays: 0, trainedAt: asOf });
+    expect(snapshot.followerCount).toBe(1109);
+
+    const impressions = { ...snapshot.impressions!, featureNames: ['log1p_followers'], mean: [Math.log1p(1109)], std: [1], weights: [0.5], intercept: 0 };
+    const reach = (followerCount: number | null) => forecastDraft({
+      text: richText(200), hasMedia: false, now: asOf, model: { ...snapshot, impressions, followerCount },
+    }).predictedReach!;
+    expect(reach(snapshot.followerCount!)).toBe(Math.round(snapshot.baselineImpressions!));
+    expect(reach(5000)).toBeGreaterThan(reach(1109));
+  });
+
   it('stays uncalibrated when impressions are independent of the text', () => {
     let seed = 1;
     const rand = () => {
