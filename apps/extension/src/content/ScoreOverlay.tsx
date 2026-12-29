@@ -199,9 +199,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           score: localEngine.evaluate({ text: s, platform: 'x', isThread: false, hasMedia: !!hasMedia, mediaType, isQuoteTweet, quotedMediaType }).score,
         }));
 
-        // Never show a result that scores lower than the original
+        // Never show a result that scores lower than the original, or the original itself
         const better = scored
-          .filter(s => s.score >= baseScore)
+          .filter(s => s.score >= baseScore && s.text.trim() !== text.trim())
           .sort((a, b) => b.score - a.score);
 
         setLoading(false);
