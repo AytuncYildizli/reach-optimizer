@@ -19,13 +19,11 @@ const ui = {
   bestTime: 'Best time: {when}',
   limitedScore: 'Less accurate in this language',
   limitedScoreWhy: 'The word checks only read English for now.',
-  serverUnavailable: 'Server unavailable, showing local analysis only',
   engagement: 'Engagement',
   curiosity: 'Curiosity',
   dwell: 'Reading',
   risk: 'Risk',
   noRisk: 'None',
-  trending: 'Trending: {name}',
   // Tips
   fixFirst: 'Fix these first',
   upTo: 'up to +{n}',
@@ -43,14 +41,13 @@ const ui = {
   alreadyStrongDetail: "AI couldn't find a version that scores higher. Try changing the content or adding a question.",
   needKey: 'Add your Anthropic API key in the extension popup, under Settings, to use this.',
   aiNoAnswer: 'Claude gave no usable answer. Try again, or test your key in the extension popup, under Settings.',
-  serverNoAnswer: 'The server gave no answer. Try again, or add your own Anthropic API key in the extension popup, under Settings.',
   firstReply: 'Write first reply',
   firstReplyHint: 'Post your tweet first, then paste this as your first reply:',
   // Forecast
   reachForecast: 'Reach forecast',
   notYet: 'Not yet',
-  uncalibratedDetail: 'A number shows up here once a forecast beats your usual reach on your own posts.',
-  outdatedDetail: 'Your forecast was made with other scoring rules. It comes back within a day, once the extension and the server are both up to date.',
+  uncalibratedDetail: 'Import your X analytics in the extension popup, under My Posts. A number shows up once a forecast beats your usual reach on your own posts.',
+  outdatedDetail: 'Your forecast was made with other scoring rules. Open My Posts in the extension popup to update it.',
   estimatedReach: 'estimated reach',
   vsYourAvg: 'vs your average',
   engagementRate: 'Engagement rate',
@@ -69,9 +66,6 @@ const ui = {
   ai_person: 'reads like a person',
   ai_some: 'some signs of AI',
   ai_like: 'reads like AI',
-  // Reply coach
-  replyCoach: '{n} replies on {m} posts. Reply back to keep the conversation going.',
-  getReplyIdeas: 'Get reply ideas',
 };
 
 export type UiKey = keyof typeof ui;

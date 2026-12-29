@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:push": "prisma db push",
+    "db:cleanup": "node scripts/cleanup-account-data.mjs",
     "db:studio": "prisma studio"
   },
   "dependencies": {

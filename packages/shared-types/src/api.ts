@@ -1,4 +1,4 @@
-import type { AnalysisResult, TrendingTopic } from './analysis';
+import type { AnalysisResult } from './analysis';
 import type { ReachModelSnapshot } from './forecast';
 
 export interface AnalyzeRequest {
@@ -128,24 +128,3 @@ export interface TimingResponse {
     timezone: string;
   };
 }
-
-// ---------------------------------------------------------------------------
-// Trending Topics
-// ---------------------------------------------------------------------------
-
-export interface TrendingResponse {
-  success: true;
-  data: {
-    /** List of current trending topics */
-    trends: TrendingTopic[];
-    /** ISO timestamp of when trends were last fetched */
-    fetchedAt: string;
-    /** WOEID used for the trends query */
-    woeid: number;
-    /** Seconds until cache expires */
-    cacheExpiresIn: number;
-    /** True when the trends source could not be reached: `trends` is the last list fetched, or empty */
-    stale: boolean;
-  };
-}
-

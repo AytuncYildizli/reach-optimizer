@@ -5,20 +5,8 @@
   "outputDirectory": "apps/api/.next",
   "crons": [
     {
-      "path": "/api/cron/fetch-metrics",
-      "schedule": "*/15 * * * *"
-    },
-    {
       "path": "/api/cron/auto-optimize-pending",
       "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/learn-weights",
-      "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/cron/calibrate-forecast",
-      "schedule": "0 5 * * *"
     }
   ]
 }
