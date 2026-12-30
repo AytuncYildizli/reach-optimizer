@@ -43,9 +43,9 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 - **Rewrite** - Up to 3 AI rewrites in your own voice and language; only rewrites that score at least as well as the original are shown
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
-#### Use Claude Code or Codex instead of an API key (for developers)
+#### Use Claude Code or Codex instead of an API key
 
-Rewrites and first replies can run through the Claude Code or Codex you already use, with your own sign-in and plan. Until a signed installer is published, this option appears only in an unpacked build of the extension.
+Rewrites and first replies can run through the Claude Code or Codex you already use, with your own sign-in and plan. On macOS, Settings shows **Connect my computer**, which downloads the signed installer from the [local AI helper release](https://github.com/AytuncYildizli/reach-optimizer/releases/tag/local-ai-helper-v1.0.0). Developers can also install the helper by hand, as below.
 
 An extension cannot start programs, so install the small helper ([`tools/local-ai`](tools/local-ai)) once. Take the extension ID from `chrome://extensions`:
 

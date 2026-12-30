@@ -12,7 +12,7 @@ const PERMISSION = { permissions: ['nativeMessaging'] } satisfies chrome.permiss
  * Download address of the signed macOS installer (tools/local-ai/package-macos.sh).
  * While it is empty, only unpacked builds offer the local programs.
  */
-export const INSTALLER_URL: string = '';
+export const INSTALLER_URL: string = 'https://github.com/AytuncYildizli/reach-optimizer/releases/download/local-ai-helper-v1.0.0/ReachOS-Helper-1.0.0.pkg';
 
 export const LOCAL_PROGRAMS = { claude: 'Claude Code', codex: 'Codex' } as const;
 export type LocalProgram = keyof typeof LOCAL_PROGRAMS;
