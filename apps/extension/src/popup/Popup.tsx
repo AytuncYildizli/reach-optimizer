@@ -100,15 +100,16 @@ function SettingsTab() {
         </div>
         <div style={{ fontSize: 10, color: mode === 'byok' ? '#00754d' : '#8a6d00', lineHeight: 1.4 }}>
           {mode === 'byok'
-            ? 'Auto-optimize, slop detection, and suggestions use your Anthropic key directly. Your drafts are not sent to our servers.'
-            : 'Add your Anthropic API key below to unlock AI features. Your key stays in your browser.'}
+            ? 'Rewrites, AI checks and suggested replies use your Anthropic key directly. Your drafts are not sent to our servers.'
+            : 'Add your Anthropic API key below to enable optional AI features.'}
         </div>
       </div>
 
       {/* Anthropic API Key (primary BYOK) */}
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Your API Key</div>
       <div style={{ fontSize: 10, color: '#666', marginBottom: 6, lineHeight: 1.4 }}>
-        Get your key from console.anthropic.com. Stored locally in your browser only.
+        Get your key from console.anthropic.com. After you save it, ReachOS automatically sends your drafts to Anthropic to check them as you write, and also sends drafts for rewrites and replies you request. Imported posts stay on your device.{' '}
+        <a href="https://reach-optimizer.vercel.app/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>
       </div>
       <div style={{ position: 'relative', marginBottom: 6 }}>
         <input

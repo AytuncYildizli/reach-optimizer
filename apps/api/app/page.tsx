@@ -410,7 +410,7 @@ export default function LandingPage() {
           margin: '0 auto',
         }}
       >
-        ReachOS &mdash; Open-source reach optimizer for X.
+        ReachOS &mdash; Open-source reach optimizer for X. <a href="/privacy" style={{ color: '#1d9bf0' }}>Privacy policy</a>
       </footer>
     </div>
   );
