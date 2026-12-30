@@ -1,41 +1,48 @@
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 36 algorithm-research-backed rules, predicts your reach, and shows you exactly how to improve it. No account needed. Your data stays on your device.
+ReachOS is an open-source Chrome extension that scores your X posts in real time with 25 signal predictors and shows you how to improve them. No account or sign-in is needed. Scoring and learning run on your device.
 
---- FEATURES ---
+--- NEW IN v5.0 ---
 
-Score Overlay: A live 0-100 Reach Score appears on X.com as you type. Breakdown bars show Hook, Structure, Engagement, Penalties, and Bonuses in real time.
+Learn on your device: Import your X Analytics CSV or add posts by hand under My Posts. ReachOS learns from them in your browser.
 
-Reach Forecast: Predicts how many impressions your tweet will get. Shows reply probability, bookmark chance, and viral breakout percentage.
+Seven languages: The panel is available in English, Spanish, Indonesian, Japanese, Brazilian Portuguese, Turkish and Simplified Chinese.
 
-What-If Scenarios: See exactly what happens if you remove a link (+52%), add an image (+38%), or post at peak time (+25%). Click to apply.
+Your voice: Optional AI rewrites keep your language, tone and wording habits.
 
-X-Ray Mode: Scores every tweet on your timeline as you scroll. Color-coded pills (red to purple) show reach potential at a glance. See what works and what doesn't.
+--- CORE FEATURES ---
 
-AI Auto-Optimize: One click runs 5 rounds of iterative AI rewriting to find the highest-reach version of your tweet. Powered by Claude.
+Score Overlay: A live 0-100 Reach Score appears on X as you type. Bars for Engagement, Curiosity, Reading and Risk show where the score comes from.
 
-AI Slop Detection: Flags AI-sounding language patterns (28 heuristic patterns + LLM verification). The algorithm penalizes robotic content.
+Self-Learning: Import the CSV from X Analytics (Content tab, usually requires X Premium), use your own sheet, or add posts by hand. With 5 or more posts, ReachOS learns which signals help your posts.
 
-Self-Reply Strategy: Generate a conversation-starting self-reply. Author replies are worth 150x a like in the algorithm.
+Reach Forecast: ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Until then the forecast says "Not yet" and you can use the score checklist.
 
-Posting Time Optimizer: Shows optimal posting windows based on research-backed UTC peak engagement data.
+What-If Scenarios: When a forecast is available, see how adding an image or video, or posting at another hour, changes your predicted range.
 
-Self-Learning: Import your X analytics CSV, or add posts by hand, and the score adapts to your account. Learning happens on your device.
+X-Ray Mode: Scores tweets on your timeline as you scroll, with color-coded badges.
 
-BYOK (Bring Your Own Key): Add your own Anthropic API key in Settings for AI features. Fully open-source on GitHub.
+Engagement Bait Check: Flags phrases that ask outright for replies, reposts or clicks.
+
+Ad Disclosure Detection: Flags undisclosed promo language and referral links before you post.
+
+Daily Post Frequency: Warns when you have posted several times in one day.
+
+Posting Time Optimizer: Shows whether now is a good time to post.
+
+Optional AI (Bring Your Own Key): Add your own Anthropic API key in Settings to rewrite posts, check for AI-sounding language and generate a first reply. These requests go directly from your browser to Anthropic. Scoring works without a key.
 
 --- HOW IT WORKS ---
 
 1. Install ReachOS and open X.com
-2. Start composing a tweet - score appears instantly
-3. Check the Reach Forecast to see predicted impressions
-4. Use What-If Scenarios to optimize before posting
-5. Browse your timeline with X-Ray Mode to learn what works
+2. Start composing a post - the score appears instantly
+3. Fix what the checklist flags, such as engagement bait
+4. Optionally import your posts under My Posts so ReachOS can learn from them
+5. Browse your timeline with X-Ray Mode to see what works
 
---- BACKED BY RESEARCH ---
+--- BACKED BY THE SOURCE ---
 
-36 rules, 132 tests. Every rule is derived from the open-sourced X algorithm (twitter/the-algorithm), viral pattern analysis, and platform signal research. Not guesswork.
-
-Key signals: Reply = 27x a like. Bookmark = 20x. Media = 2x Earlybird boost. External links = -30 to -50% reach. 3+ hashtags = -40% engagement.
+22 of the 25 signals follow xAI's open-sourced X algorithm (github.com/xai-org/x-algorithm). The other three check topic consistency, ad disclosure and posting frequency. Scoring gives an estimate; ReachOS is not affiliated with X.
 
 Open source: github.com/AytuncYildizli/reach-optimizer
+Privacy policy: https://reach-optimizer.vercel.app/privacy

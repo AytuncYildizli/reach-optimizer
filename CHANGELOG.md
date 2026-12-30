@@ -1,5 +1,23 @@
 # Changelog
 
+## v5.0.0 — 2026-12-30
+
+**Breaking release:** ReachOS no longer has sign-in, hosted AI, the dashboard, Reply Coach or trends. Learning and all data are now on the device.
+
+### Changed
+- **Learning on the device.** Import an X Analytics CSV or add posts by hand under **My Posts**. Posts and learned results stay in local browser storage (#55).
+- **AI uses only your own Anthropic key.** Scoring works without a key. The extension no longer calls a ReachOS server (#55).
+- **Languages.** The panel is available in English, Spanish, Indonesian, Japanese, Brazilian Portuguese, Turkish and Simplified Chinese (#50).
+- **Scoring.** Reads Turkish engagement bait, opinions and insults, full-width question marks and unspaced Chinese and Japanese text; most word checks still read only English (#53).
+- **Rewrites.** One request returns up to three rewrites that keep the author's voice and do not score lower than the original (#52).
+- **Fixes.** Better support for X's older composer, more accurate post-length counting, and reliable daily post counts when several tabs are open (#43, #44, #49, #54).
+
+### Updating from 4.3.0
+- The update clears the old local sign-in data and keeps your saved Anthropic key. Post data held for your former account is not transferred; import or add your posts under **My Posts**.
+- To keep using AI features, add your own Anthropic API key under **Settings**.
+
+---
+
 ## v4.0.0 — 2026-05-15 (Phoenix alignment, Big Bang)
 
 Realigned to [`xai-org/x-algorithm`](https://github.com/xai-org/x-algorithm) (May 2026). Links are no longer penalized; new signal taxonomy. **This is a breaking release** — API response shape, extension overlay, and Reach Forecast scenarios all changed.

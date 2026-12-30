@@ -40,7 +40,7 @@ Scores every tweet on your timeline as you scroll. Color-coded pills (red/orange
 
 ### AI-Powered Analysis (BYOK)
 - **AI Slop Detection** - Says whether a post reads like AI wrote it, quotes the words that do it, and says what to change
-- **Auto-Optimize** - 5 rounds of iterative AI rewriting, keeps the best version
+- **Rewrite** - Up to 3 AI rewrites in your own voice and language; only rewrites that score at least as well as the original are shown
 - **Self-Reply Generator** - Creates a self-reply to kickstart conversation
 
 ### Smart Signals
@@ -62,7 +62,7 @@ Import your analytics CSV → Stored in chrome.storage.local
 
 ### Scoring Engine (25 Signals)
 
-ReachOS v4.3 mirrors the 22 signals scored by `home-mixer/scorers/ranking_scorer.rs` in `xai-org/x-algorithm`, plus 3 ReachOS-original predictors covering ad-disclosure, daily post-frequency decay, and microniche topical consistency. Each signal has its own predictor file in [`packages/rules-engine/src/signals/`](packages/rules-engine/src/signals/) — and every xAI signal name matches the Rust source exactly. A reach number is a per-account model judged on newer posts; if it does not beat that account's rolling median, the forecast stays uncalibrated and the checklist is the output.
+ReachOS v5.0 mirrors the 22 signals scored by `home-mixer/scorers/ranking_scorer.rs` in `xai-org/x-algorithm`, plus 3 ReachOS-original predictors covering ad-disclosure, daily post-frequency decay, and microniche topical consistency. Each signal has its own predictor file in [`packages/rules-engine/src/signals/`](packages/rules-engine/src/signals/) — and every xAI signal name matches the Rust source exactly. A reach number is a per-account model judged on newer posts; if it does not beat that account's rolling median, the forecast stays uncalibrated and the checklist is the output.
 
 | Bucket | Signals | What it predicts |
 |--------|---------|------------------|

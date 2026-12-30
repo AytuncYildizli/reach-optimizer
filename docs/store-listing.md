@@ -8,70 +8,61 @@ CWS limits: 132 char manifest description (set in `apps/extension/manifest.json`
 
 ## Detailed description (paste into CWS dashboard)
 
-_Saved in the dashboard with the v4.3.0 package and submitted for review on 2026-12-15._
+For v5.0.0.
 
 ReachOS - Know your reach before you post.
 
-Open-source Chrome extension that scores your tweets in real time against 25 signal predictors aligned to xAI's open-sourced X algorithm and shows you exactly how to improve them. No account needed. Your data stays on your device.
+ReachOS is an open-source Chrome extension that scores your X posts in real time with 25 signal predictors and shows you how to improve them. No account or sign-in is needed. Scoring and learning run on your device.
 
---- NEW IN v4.3: ENGAGEMENT BAIT & THE DECEMBER WEIGHTS ---
+--- NEW IN v5.0 ---
 
-Engagement Bait Check: X now labels posts that ask for engagement outright and stops counting those predictions. "Comment below" or "reply YES and I'll send it" means predicted replies and clicks no longer count. "RT if" or "send this to a friend" means predicted shares no longer count. "Click here" or "link in bio" means predicted clicks no longer count. ReachOS zeroes the same signals and tells you which phrase did it.
+Learn on your device: Import your X Analytics CSV or add posts by hand under My Posts. ReachOS learns from them in your browser.
 
-Updated to X's December weights: quotes are worth more (5 to 7), "not interested" costs more (-52 to -62), and time spent reading counts a bit more.
+Seven languages: The panel is available in English, Spanish, Indonesian, Japanese, Brazilian Portuguese, Turkish and Simplified Chinese.
 
-Works on X's new layout: the score panel and X-Ray badges are back on the redesigned composer, the compose dialog and timeline posts.
-
-Honest forecast: a reach number appears only when a model fit on your own posts beats your usual reach. Otherwise it says "Uncalibrated".
-
-Turkish interface: proper Turkish characters throughout.
+Your voice: Optional AI rewrites keep your language, tone and wording habits.
 
 --- CORE FEATURES ---
 
-Score Overlay: A live 0-100 Reach Score appears on X.com as you type. Bucket bars (Engagement, Curiosity, Dwell, Risk) update in real time.
+Score Overlay: A live 0-100 Reach Score appears on X as you type. Bars for Engagement, Curiosity, Reading and Risk show where the score comes from.
 
-Reach Forecast: ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Otherwise it says "Uncalibrated" and the score checklist is your guide.
+Self-Learning: Import the CSV from X Analytics (Content tab, usually requires X Premium), use your own sheet, or add posts by hand. With 5 or more posts, ReachOS learns which signals help your posts.
 
-What-If Scenarios: When your forecast is calibrated, see how adding an image or video, or posting at a better hour, moves your predicted range. The numbers come from your own posts, not a fixed table.
+Reach Forecast: ReachOS fits a model on your older posts and tests it on your newer ones. It shows an impression range only when that model beats your usual reach. Until then the forecast says "Not yet" and you can use the score checklist.
 
-X-Ray Mode: Scores every tweet on your timeline as you scroll. Color-coded pills (red to purple) show reach potential at a glance. See what works and what doesn't.
+What-If Scenarios: When a forecast is available, see how adding an image or video, or posting at another hour, changes your predicted range.
 
-AI Auto-Optimize: One click runs 5 rounds of iterative AI rewriting to find the highest-reach version of your tweet. Powered by Claude (your own key).
+X-Ray Mode: Scores tweets on your timeline as you scroll, with color-coded badges.
 
-AI Slop Detection: Flags AI-sounding language patterns (heuristic + LLM verification). Robotic content gets scrolled past.
+Engagement Bait Check: Flags phrases that ask outright for replies, reposts or clicks.
 
-Ad Disclosure Detection: Flags undisclosed promo language and referral links before you post. Disclose with #ad or (sponsored) and the penalty disappears.
+Ad Disclosure Detection: Flags undisclosed promo language and referral links before you post.
 
-Daily Post-Frequency Decay: Warns when each additional post that day earns less distribution than the last.
+Daily Post Frequency: Warns when you have posted several times in one day.
 
-Self-Reply Strategy: Generate a conversation-starting self-reply.
+Posting Time Optimizer: Shows whether now is a good time to post.
 
-Posting Time Optimizer: Shows optimal posting windows based on UTC peak engagement data.
-
-Self-Learning: Import your X analytics CSV or add posts by hand. ReachOS calibrates the forecast, and learns which signals lift your tweets. Your Reach Score then applies those learned weights.
-
-BYOK (Bring Your Own Key): Add your own Anthropic API key in Settings for AI features. Fully open-source on GitHub.
+Optional AI (Bring Your Own Key): Add your own Anthropic API key in Settings to rewrite posts, check for AI-sounding language and generate a first reply. These requests go directly from your browser to Anthropic. Scoring works without a key.
 
 --- HOW IT WORKS ---
 
 1. Install ReachOS and open X.com
-2. Start composing a tweet - the score appears instantly
+2. Start composing a post - the score appears instantly
 3. Fix what the checklist flags, such as engagement bait
-4. Import your X analytics so ReachOS can learn from your posts and calibrate your forecast
-5. Browse your timeline with X-Ray Mode to learn what works
+4. Optionally import your posts under My Posts so ReachOS can learn from them
+5. Browse your timeline with X-Ray Mode to see what works
 
 --- BACKED BY THE SOURCE ---
 
-25 signal predictors, 137 tests. Every signal maps to a prediction head in xAI's open-sourced X algorithm (github.com/xai-org/x-algorithm), and point budgets follow the default weights X publishes in that repo.
-
-From X's published weights (December 2026): a reply is worth about 7x a like, a quote about 10x, a DM share about 7x. Copy-link shares carry the highest per-action weight. "Not interested", mute and block are heavy penalties, and a report is the heaviest at -234. Links are not penalized: clicks and time spent after the click are positive signals.
+22 of the 25 signals follow xAI's open-sourced X algorithm (github.com/xai-org/x-algorithm). The other three check topic consistency, ad disclosure and posting frequency. Scoring gives an estimate; ReachOS is not affiliated with X.
 
 Open source: github.com/AytuncYildizli/reach-optimizer
+Privacy policy: https://reach-optimizer.vercel.app/privacy
 
 ---
 
 ## Short description (manifest.json, ≤132 chars)
 
-Real-time Reach Score for tweets. Aligned to xai-org/x-algorithm. 25 signal predictors, time-spent scoring, BYOK AI.
+Score and improve your X posts as you type. Scoring and learning run on your device; optional AI uses your own key.
 
-(Currently 117 chars — leaves 15 chars of headroom for future tweaks.)
+(Currently 115 chars.)
