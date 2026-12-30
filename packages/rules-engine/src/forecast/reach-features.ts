@@ -5,6 +5,8 @@
  * is not used: it is not known when the earlier posts are written.
  */
 
+import { wordCount } from '../signals/_helpers';
+
 export const TOPIC_FEATURE_KEYS = [
   'topic_ai',
   'topic_crypto',
@@ -76,10 +78,10 @@ export function hookParts(text: string): {
   const words = withoutEmoji.split(/\s+/).filter(Boolean);
   const emojiOnly = first.length > 0 && withoutEmoji.length === 0 && EMOJI.test(first);
   return {
-    question: first.includes('?'),
+    question: /[?？]/.test(first),
     number: /\d/.test(first),
     funFact: /fun\s+fact/i.test(first) || /ilgin[cç]\s+bilgi/i.test(first),
-    oneWord: words.length === 1 && !emojiOnly,
+    oneWord: wordCount(withoutEmoji) === 1 && !emojiOnly,
     emojiOnly,
   };
 }

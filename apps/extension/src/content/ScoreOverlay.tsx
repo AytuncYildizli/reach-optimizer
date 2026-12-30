@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, TrendingAlignment, AccountHealth, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
+import type { AnalysisResult, ScoreTier, SignalBucket, SignalName, SignalScore, Suggestion, ReachModelSnapshot, ReachForecast as ReachForecastType, WhatIfScenario } from "@reach/shared-types";
 import { AI_CHECK_LIMITS, postLength } from "@reach/shared-types";
 import { buildTimingData, SCORING_CONTRACT } from "@reach/rules-engine";
 // Composer engine (with learned weights) scores auto-optimize variations client-side
 import { composerEngine as localEngine } from "./learned-weights";
+import { watchLearned } from "../learning/learned";
 import { getLocale, scenarioLabel, signalName, t, timeIn, tipText } from "./i18n";
 import { computeForecast, formatNumber } from "./forecast-engine";
 import { AI_ICON, SIGNAL_ICONS } from "./signal-icons";
@@ -20,14 +21,9 @@ function useIsOnScreen(text: string): () => boolean {
   return () => latest.current === text;
 }
 
-/** Only without an AI of the user's own may a draft go to the server. */
+/** Whether the user has no AI of their own configured. */
 function hasNoKey(response: { noKey?: boolean } | undefined): boolean {
   return response?.noKey === true;
-}
-
-/** What to say when the server gave nothing. It answers 401 to everyone who is not signed in. */
-function serverProblem(response: { status?: number } | undefined): string {
-  return t(response?.status === 401 ? 'needKey' : 'serverNoAnswer');
 }
 
 /** The first suggestion in an AI answer. Undefined when there is no text in it. */
@@ -44,7 +40,7 @@ function noAnswer(response: { local?: boolean; localError?: string } | undefined
 
 // ---------------------------------------------------------------------------
 // AutoOptimizeSection — score-aware optimization with client-side scoring
-// Uses the AI chosen in Settings, or falls back to server.
+// Uses the AI chosen in Settings (local program or user's own Anthropic key).
 // ---------------------------------------------------------------------------
 function AutoOptimizeSection({
   text,
@@ -94,15 +90,16 @@ function AutoOptimizeSection({
       ? `\n\nTHIS TWEET LOSES POINTS ON:\n${failingRules.map((r, i) => `${i + 1}. ${r}`).join('\n')}\nFix these specific issues in your rewrites.`
       : '';
 
-    const systemPrompt = `You are an elite X/Twitter ghostwriter. You REARRANGE tweets to maximize reach. You NEVER add new information.
+    const systemPrompt = `You edit X posts for their author. You rearrange what is there so that more people stop and read. You NEVER add new information.
 
 RULES:
-- Tone: provocative and bold, NOT casual
-- Hook: strong pattern interrupt or bold claim in the first line
-- Length: ~2 sentences, 250-280 characters
-- End ~half with a sharp question, ~half with a bold statement
-- NO emoji, NO hashtags, NO AI words (delve, landscape, leverage, unleash, paradigm)
-- Add a call-to-action or question that invites replies (replies are 54x more valuable than likes in the X algorithm)
+- Voice: the author's own. Keep their casing, slang, humour, punctuation habits and level of formality. If the post is casual, stay casual
+- Hook: open with the most specific or surprising thing that is already in the post
+- Length: about as long as the original, under 280 characters
+- End where the thought ends. No moral, no summary, no slogan, no request to comment
+- A question is fine only when the author would really want the answer
+- Avoid the shapes that make a post read like AI: "it's not X, it's Y", three parallel items, runs of clipped sentences, a tidy lesson at the end
+- No emoji unless the original has one, no hashtags
 - NEVER invent new facts, numbers, or claims not in the original
 - PRESERVE the original message and framing
 - ${SAME_LANGUAGE}
@@ -116,12 +113,11 @@ RULES:
 2. NEVER invent new facts or numbers not in the original
 3. Only change: word order, sentence structure, hook placement, ending
 4. Each rewrite under 280 chars
-5. NO emoji, NO hashtags
 ${failingContext}
 
-V1: Lead with the strongest claim, end with a question
-V2: Start with a provocative question the tweet answers
-V3: Bold contrarian hook + call-to-action ending
+V1: Open with the strongest or strangest detail
+V2: Open with a question only if the post answers it, otherwise open in the middle of the story
+V3: The shortest version that still says it
 
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
@@ -142,42 +138,8 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           if (!lost && response?.ok && response.data?.text) {
             processAiResponse(response.data.text, origScore, noAnswer(response));
           } else if (hasNoKey(response)) {
-            // Fallback: try server
-            chrome.runtime.sendMessage(
-              { type: 'API_REQUEST', endpoint: '/api/tweets/auto-optimize', method: 'POST',
-                body: {
-                  content: text,
-                  maxRounds: 2,
-                  // Pass full composer context so server scores original +
-                  // variants with the same media/quote state the client used.
-                  // Otherwise variants miss vqv (video) or quoted_click/
-                  // quoted_vqv (quote tweets) and get filtered out as
-                  // "not better than original".
-                  hasMedia: !!hasMedia,
-                  mediaType: hasMedia ? (mediaType ?? 'image') : undefined,
-                  isQuoteTweet: !!isQuoteTweet,
-                  quotedMediaType,
-                } },
-              (serverResponse) => {
-                const lost = chrome.runtime.lastError;
-                if (!isOnScreen()) return;
-                setLoading(false);
-                if (!lost && serverResponse?.ok && serverResponse.data?.success) {
-                  const serverResults = serverResponse.data.data.rounds
-                    .flatMap((r: { alternatives: { text: string; score: number }[] }) => r.alternatives)
-                    .filter((v: { score: number }) => v.score > origScore)
-                    .sort((a: { score: number }, b: { score: number }) => b.score - a.score)
-                    .slice(0, 3);
-                  if (serverResults.length === 0) {
-                    setAlreadyGood(true);
-                  } else {
-                    setResults(serverResults);
-                  }
-                } else {
-                  setProblem(serverProblem(serverResponse));
-                }
-              }
-            );
+            setLoading(false);
+            setProblem(t('needKey'));
           } else {
             setLoading(false);
             setProblem(noAnswer(response));
@@ -205,9 +167,9 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
           score: localEngine.evaluate({ text: s, platform: 'x', isThread: false, hasMedia: !!hasMedia, mediaType, isQuoteTweet, quotedMediaType }).score,
         }));
 
-        // ONLY show results that score HIGHER than original
+        // Never show a result that scores lower than the original, or the original itself
         const better = scored
-          .filter(s => s.score > baseScore)
+          .filter(s => s.score >= baseScore && s.text.trim() !== text.trim())
           .sort((a, b) => b.score - a.score);
 
         setLoading(false);
@@ -241,7 +203,7 @@ Return JSON: {"suggestions": ["v1", "v2", "v3"]}`;
       {results.length > 0 && (
         <div className="reachos-tool-result">
           {results.map((s) => (
-            <CopyCard key={s.text} text={s.text} title={`${s.score}`} note={`+${s.score - localBaseline} ${t('vsYours')}`} />
+            <CopyCard key={s.text} text={s.text} title={`${s.score}`} note={s.score > localBaseline ? `+${s.score - localBaseline} ${t('vsYours')}` : undefined} />
           ))}
         </div>
       )}
@@ -261,60 +223,6 @@ function CopyCard({ text, title, note, copiedAtStart = false }: { text: string; 
       <span>{text}</span>
       <span className="reachos-link">{copied ? t('copied') : t('copy')}</span>
     </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// ReplyCoachBanner — notifies user about unanswered replies
-// ---------------------------------------------------------------------------
-function ReplyCoachBanner() {
-  const [replyData, setReplyData] = useState<{ count: number; tweets: number } | null>(null);
-  const [replySuggestions, setReplySuggestions] = useState<string[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: CustomEvent) => {
-      setReplyData(e.detail);
-    };
-    window.addEventListener('reachos-reply-coach', handler as EventListener);
-    return () => window.removeEventListener('reachos-reply-coach', handler as EventListener);
-  }, []);
-
-  const handleGetReplies = () => {
-    setLoading(true);
-    setProblem(null);
-    const fail = (response?: { status?: number }) => { setLoading(false); setProblem(serverProblem(response)); };
-    try {
-      chrome.runtime.sendMessage(
-        { type: 'API_REQUEST', endpoint: '/api/tweets/reply-suggestions', method: 'POST',
-          body: { context: 'Reply to engaged followers to boost algorithm distribution' } },
-        (response) => {
-          if (chrome.runtime.lastError || !response?.ok || !response.data?.success) { fail(response); return; }
-          setLoading(false);
-          setReplySuggestions(response.data.suggestions);
-        }
-      );
-    } catch {
-      // The extension was reloaded.
-      fail();
-    }
-  };
-
-  if (!replyData || replyData.count === 0) return null;
-
-  return (
-    <div className="reachos-section">
-      <p>{t('replyCoach', { n: replyData.count, m: replyData.tweets })}</p>
-      {replySuggestions.length === 0 ? (
-        <button className="reachos-btn" onClick={handleGetReplies} disabled={loading}>
-          {loading ? t('writing') : t('getReplyIdeas')}
-        </button>
-      ) : (
-        replySuggestions.map((s) => <CopyCard key={s} text={s} />)
-      )}
-      {problem && <p className="reachos-tool-result" role="status">{problem}</p>}
-    </div>
   );
 }
 
@@ -348,9 +256,9 @@ function SelfReplyGenerator({ text }: { text: string }) {
           userPrompt: `Write 1 self-reply for this tweet. RULES:
 1. SAME LANGUAGE as the original
 2. Reference a SPECIFIC concept from the original tweet
-3. Add ONE specific detail or pointed question about something in the tweet
+3. Add a thought, a joke or a question about something that is already in the tweet. NEVER make up an event, a number or a person
 4. Under 200 characters, no emoji unless original has them
-5. Sound like a real person continuing their thought
+5. Sound like the author continuing their thought, in the same casing and tone
 
 Original tweet: "${text.replace(/"/g, '\\"')}"
 
@@ -370,16 +278,7 @@ Return JSON: {"suggestions": ["self-reply"]}`,
             return;
           }
 
-          // Fallback to server
-          chrome.runtime.sendMessage(
-            { type: 'API_REQUEST', endpoint: '/api/suggest', method: 'POST',
-              body: { content: text, type: 'self-reply' } },
-            (serverResponse) => {
-              const lost = chrome.runtime.lastError;
-              if (!isOnScreen()) return;
-              void finish(!lost && serverResponse?.ok ? firstSuggestion(serverResponse.data?.suggestions) : undefined, serverProblem(serverResponse));
-            }
-          );
+          void finish(undefined, t('needKey'));
         }
       );
     } catch {
@@ -413,7 +312,6 @@ Return JSON: {"suggestions": ["self-reply"]}`,
 // TimingIndicator — shows best posting time below the score
 // ---------------------------------------------------------------------------
 function TimingIndicator() {
-  // Worked out here: the server must not hear from people who are not signed in.
   const [timing] = useState(() => {
     try {
       return buildTimingData(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -625,18 +523,6 @@ function AiCheckRow({ analysis, isServerPending, failed }: { analysis: AnalysisR
 }
 
 // ---------------------------------------------------------------------------
-// TrendingLine — shows when tweet aligns with a trending topic
-// ---------------------------------------------------------------------------
-function TrendingLine({ alignment }: { alignment?: TrendingAlignment | null }) {
-  if (!alignment?.isAligned) return null;
-  return alignment.matchedTrends.map((trend) => (
-    <span key={trend.keyword} className="reachos-good">
-      {t('trending', { name: trend.name })} +{alignment.bonusPoints}
-    </span>
-  ));
-}
-
-// ---------------------------------------------------------------------------
 // ReachForecastPanel — predictive reach with what-if scenarios
 // ---------------------------------------------------------------------------
 function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
@@ -647,50 +533,14 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
 }) {
   const [forecast, setForecast] = useState<ReachForecastType | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [accountHealth, setAccountHealth] = useState<AccountHealth | null>(null);
+  const [model, setModel] = useState<ReachModelSnapshot | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const fresh = (value: unknown): AccountHealth | null => {
-      if (!value || typeof value !== 'object') return null;
-      const data = value as AccountHealth;
-      const fetched = new Date(data.fetchedAt).getTime();
-      if (Number.isNaN(fetched)) return null;
-      const age = Date.now() - fetched;
-      return age >= 0 && age < 3600000 ? data : null;
-    };
-    const onChanged = (changes: { [key: string]: chrome.storage.StorageChange }, area: string) => {
-      if (cancelled || area !== 'local' || !changes.accountHealth) return;
-      setAccountHealth(fresh(changes.accountHealth.newValue));
-    };
-    try {
-      chrome.storage.onChanged.addListener(onChanged);
-      chrome.storage.local.get(['accountHealth'], (result) => {
-        const cached = fresh(result.accountHealth);
-        if (cached) {
-          if (!cancelled) setAccountHealth(cached);
-          return;
-        }
-        chrome.runtime.sendMessage(
-          { type: 'API_REQUEST', endpoint: '/api/account-health', method: 'GET' },
-          (response) => {
-            if (cancelled || !response?.ok || !response.data?.success || !response.data.data) return;
-            chrome.storage.local.set({ accountHealth: response.data.data });
-            setAccountHealth(fresh(response.data.data));
-          },
-        );
-      });
-    } catch { /* extension context */ }
-    return () => {
-      cancelled = true;
-      try { chrome.storage.onChanged.removeListener(onChanged); } catch { /* extension context */ }
-    };
-  }, []);
+  useEffect(() => watchLearned((learned) => setModel(learned?.reachModel ?? null)), []);
 
   useEffect(() => {
     const result = computeForecast({
       text,
-      accountHealth,
+      model,
       hasMedia,
       mediaType,
       isQuoteTweet,
@@ -699,13 +549,12 @@ function ReachForecastPanel({ text, hasMedia, mediaType, isQuoteTweet }: {
     window.dispatchEvent(new CustomEvent('reachos-forecast-update', {
       detail: { predictedReach: result.predictedReach },
     }));
-  }, [text, accountHealth, hasMedia, mediaType, isQuoteTweet]);
+  }, [text, model, hasMedia, mediaType, isQuoteTweet]);
 
   if (!forecast) return null;
 
   const calibrated = forecast.status === 'calibrated' && forecast.predictedReach != null;
-  const model = accountHealth?.reachModel;
-  // This account's forecast works, but the server or the extension has to catch up.
+  // This account's forecast works, but has to be fitted again.
   const outdated = model?.status === 'calibrated' && model.scoringContract !== SCORING_CONTRACT;
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
@@ -793,7 +642,7 @@ interface ScoreOverlayProps {
   analysis: AnalysisResult | null;
   isServerPending: boolean;
   /** Why the automatic AI check of this draft has no result. */
-  checkProblem: 'serverUnavailable' | 'aiNoAnswer' | null;
+  checkProblem: 'aiNoAnswer' | null;
   currentText?: string;
   hasMedia?: boolean;
   mediaType?: 'image' | 'video' | 'gif' | 'poll';
@@ -858,13 +707,10 @@ export function ScoreOverlay({ analysis, isServerPending, checkProblem, currentT
           <strong>{t(`tier_${analysis.tier}`)}</strong>
           {limited && <span className="reachos-warn" title={t('limitedScoreWhy')}>{t('limitedScore')}</span>}
           <TimingIndicator />
-          <TrendingLine alignment={analysis.trendingAlignment} />
-          {checkProblem === 'serverUnavailable' && <span className="reachos-warn">{t('serverUnavailable')}</span>}
         </div>
 
         <Buckets signalScores={analysis.signalScores} applicable={analysis.applicableSignals} />
         <Tips suggestions={analysis.suggestions} signalScores={analysis.signalScores} />
-        <ReplyCoachBanner />
         {currentText && (
           <div className="reachos-section reachos-tools">
             <AutoOptimizeSection text={currentText} originalScore={analysis.score} hasMedia={hasMedia} mediaType={mediaType} isQuoteTweet={isQuoteTweet} quotedMediaType={quotedMediaType} />

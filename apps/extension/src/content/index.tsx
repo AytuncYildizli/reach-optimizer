@@ -5,7 +5,6 @@ import { ComposerDetector, composerScope, draftKind, placeOverlay } from "./comp
 import { composerEngine as engine, initLearnedWeights } from "./learned-weights";
 import { draftLeftComposer, setupPostTracker, type OwnPost } from "./post-tracker";
 import { getPostsToday, incrementPostsToday, primePostsToday } from "./posts-today";
-import { setupReplyCoach } from "./reply-coach";
 import { setupXRayMode, lockPostedScore, scanTimeline } from "./xray-mode";
 import { ScoreOverlay } from "./ScoreOverlay";
 import { watchLocale } from "./i18n";
@@ -18,7 +17,7 @@ console.log("[ReachOS] Content script loaded");
 // ---------------------------------------------------------------------------
 let setGlobalAnalysis: ((a: AnalysisResult | null) => void) | null = null;
 let setGlobalServerPending: ((p: boolean) => void) | null = null;
-let setGlobalCheckProblem: ((problem: 'serverUnavailable' | 'aiNoAnswer' | null) => void) | null = null;
+let setGlobalCheckProblem: ((problem: 'aiNoAnswer' | null) => void) | null = null;
 let setGlobalCurrentText: ((t: string) => void) | null = null;
 let setGlobalHasMedia: ((m: boolean) => void) | null = null;
 let setGlobalMediaType: ((t: 'image' | 'video' | 'gif' | 'poll' | undefined) => void) | null = null;
@@ -43,16 +42,10 @@ let latestStartedAt = 0;
 let latestEditedAt = 0;
 let latestKind: ReturnType<typeof draftKind> = 'post';
 let latestPredictedReach = 0;
-let latestHasMedia = false;
-let latestMediaType: 'image' | 'video' | 'gif' | 'poll' | undefined;
-let latestIsQuoteTweet = false;
-let latestQuotedText = '';
-let latestQuotedMediaType: 'image' | 'video' | 'gif' | 'poll' | undefined;
 
 /**
- * Merge server AI-enhanced results into the current client analysis.
+ * Merge the AI check into the current client analysis.
  * IMPORTANT: Client score is the source of truth (it has correct hasMedia etc).
- * Server only provides AI-specific DELTA points, suggestions, and trending.
  */
 function mergeServerResult(
   clientAnalysis: AnalysisResult,
@@ -60,7 +53,6 @@ function mergeServerResult(
     score?: number;
     aiSlopScore?: number | null;
     suggestions?: AnalysisResult["suggestions"];
-    trendingAlignment?: AnalysisResult["trendingAlignment"];
   },
   serverDelta: number,
 ): AnalysisResult {
@@ -79,7 +71,6 @@ function mergeServerResult(
     tier: tierForScore(mergedScore),
     aiSlopScore: serverData.aiSlopScore ?? clientAnalysis.aiSlopScore,
     suggestions: [...clientAnalysis.suggestions, ...serverOnlySuggestions],
-    trendingAlignment: serverData.trendingAlignment ?? null,
     isServerEnhanced: true,
   };
 }
@@ -96,28 +87,19 @@ function tierForScore(score: number): ScoreTier {
 }
 
 /**
- * Request server analysis via the background service worker.
+ * Request the AI check via the background service worker.
  */
 function requestServerAnalysis(text: string): void {
   try {
-    chrome.storage.local.get(['authToken', 'anthropicKey', 'aiProvider'], (result) => {
+    chrome.storage.local.get(['anthropicKey', 'aiProvider'], (result) => {
       if (chrome.runtime.lastError) return;
 
       // Claude Code or Codex on this computer: every request uses the user's
-      // plan, so AI runs on a click only. The draft is not sent to the server.
+      // plan, so AI runs on a click only.
       if (result.aiProvider) return;
 
-      // BYOK takes precedence: the popup's BYOK promise is "AI features use
-      // your key directly, no server upload." If the user has explicitly set
-      // an Anthropic key, honor that even when they're also signed in. To
-      // re-enable server-side trending/DB tracking, the user clears the key.
-      if (result.anthropicKey) {
-        doBYOKSlopDetection(text);
-      } else if (result.authToken) {
-        // No BYOK key but signed in → server path for trending + slop + DB.
-        doServerRequest(text);
-      }
-      // Neither → local scoring only (already done)
+      // Without a key of the user's own, the local score stands alone.
+      if (result.anthropicKey) doBYOKSlopDetection(text);
     });
   } catch {
     // Extension context lost — silently skip
@@ -178,88 +160,13 @@ function doBYOKSlopDetection(text: string): void {
   }
 }
 
-function doServerRequest(text: string): void {
-  isServerPending = true;
-  if (setGlobalServerPending) setGlobalServerPending(true);
-
-  // Same stale-response guard as the BYOK path: discard if the composer
-  // has moved on between request and response.
-  const requestText = text;
-
-  try {
-    // Send the same composer context the client used for scoring so the
-    // server's DB-persisted score matches what the user sees on screen.
-    chrome.runtime.sendMessage(
-      {
-        type: "API_REQUEST",
-        endpoint: "/api/analyze",
-        method: "POST",
-        body: {
-          content: text,
-          platform: "x",
-          hasMedia: latestHasMedia,
-          mediaType: latestMediaType,
-          isThread: false,
-          // Quote context — server engine needs these for quoted_click / quoted_vqv
-          // to apply consistently with what the client displayed.
-          isQuoteTweet: latestIsQuoteTweet,
-          quotedText: latestQuotedText,
-          quotedMediaType: latestQuotedMediaType,
-          // postsToday lets the server apply the same post_frequency penalty
-          // the client just computed, so the persisted score matches.
-          postsToday: getPostsToday(),
-        },
-      },
-      (response) => {
-        // Guard against extension context invalidated (SPA navigation, extension reload)
-        if (chrome.runtime.lastError) {
-          console.warn("[ReachOS] Extension context lost:", chrome.runtime.lastError.message);
-          isServerPending = false;
-          if (setGlobalServerPending) setGlobalServerPending(false);
-          return;
-        }
-
-        isServerPending = false;
-        if (setGlobalServerPending) setGlobalServerPending(false);
-
-        // Stale-response guard.
-        if (requestText !== latestText) return;
-
-        if (response?.ok && response.data?.success && latestClientAnalysis) {
-          if (setGlobalCheckProblem) setGlobalCheckProblem(null);
-          const delta = response.data.serverDelta ?? 0;
-          const merged = mergeServerResult(latestClientAnalysis, response.data.data, delta);
-          // CRITICAL: Update latestScore so post-tracker captures the merged score
-          // This ensures lockPostedScore uses the same score the overlay displays
-          latestScore = merged.score;
-          if (setGlobalAnalysis) setGlobalAnalysis(merged);
-          try {
-            chrome.runtime.sendMessage({ type: "UPDATE_BADGE", score: merged.score });
-          } catch { /* badge update is non-critical */ }
-          console.log("[ReachOS] Server analysis merged", {
-            aiSlopScore: merged.aiSlopScore,
-            score: merged.score,
-          });
-        } else {
-          if (setGlobalCheckProblem) setGlobalCheckProblem('serverUnavailable');
-          console.warn("[ReachOS] Server analysis failed or stale", response);
-        }
-      },
-    );
-  } catch {
-    // Extension context invalidated — silently ignore
-    isServerPending = false;
-    if (setGlobalServerPending) setGlobalServerPending(false);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // React component: ScorePanel (thin wrapper that bridges global state)
 // ---------------------------------------------------------------------------
 function ScorePanel() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [serverPending, setServerPending] = useState(false);
-  const [checkProblem, setCheckProblem] = useState<'serverUnavailable' | 'aiNoAnswer' | null>(null);
+  const [checkProblem, setCheckProblem] = useState<'aiNoAnswer' | null>(null);
   const [currentText, setCurrentText] = useState("");
   const [hasMedia, setHasMedia] = useState(false);
   const [mediaType, setMediaType] = useState<'image' | 'video' | 'gif' | 'poll' | undefined>(undefined);
@@ -375,26 +282,8 @@ async function onOwnPost({ draft, url, postedAt }: OwnPost): Promise<void> {
     // The counter runs per UTC day.
     const today = new Date().toISOString().slice(0, 10);
     if (postedAt.toISOString().startsWith(today)) void incrementPostsToday();
-    // The server learns the author's usual reach from these. A reply reaches far fewer people.
-    if (draft.kind === 'reply') return;
-    // Only signed-in users opted into server tracking. Signed-out users stay
-    // local: the tweet text never leaves the device.
-    const { authToken } = await chrome.storage.local.get("authToken");
-    if (!authToken) return;
-    chrome.runtime.sendMessage({
-      type: "API_REQUEST",
-      endpoint: "/api/tweets/track",
-      method: "POST",
-      body: {
-        content: draft.text,
-        reachScore: draft.score,
-        predictedReach: draft.predictedReach > 0 ? draft.predictedReach : undefined,
-        optimized: true,
-        tweetUrl: url,
-      },
-    });
   } catch {
-    // Extension context lost: skip tracking.
+    // Extension context lost: skip counting.
   }
 }
 
@@ -549,18 +438,13 @@ function onComposerTextChange(composerEl: HTMLElement | null, text: string, fina
   const result = engine.evaluate(input);
   latestClientAnalysis = result;
 
-  // Keep module-level state in sync for post tracker and server requests
+  // Keep module-level state in sync for the post tracker
   if (!latestInput) latestStartedAt = Date.now();
   latestInput = input;
   latestText = text;
   latestScore = result.score;
   latestEditedAt = Date.now();
   latestKind = draftKind(composerEl);
-  latestHasMedia = hasMedia;
-  latestMediaType = media.mediaType;
-  latestIsQuoteTweet = quote.isQuoteTweet;
-  latestQuotedText = quote.quotedText;
-  latestQuotedMediaType = quote.quotedMediaType;
 
   // Detect external links for forecast
   const hasExternalLink = /https?:\/\/(?!(?:x\.com|twitter\.com|t\.co|pic\.twitter\.com))/i.test(text);
@@ -621,7 +505,7 @@ function init(): void {
   // analyse() of the session already knows the day's count.
   void primePostsToday();
 
-  // Signed-in users score with their learned weights (see learned-weights.ts).
+  // Weights learned on this device from imported posts (see learned-weights.ts).
   initLearnedWeights();
 
   const detector = new ComposerDetector(updateOverlay);
@@ -634,10 +518,9 @@ function init(): void {
     latestPredictedReach = e.detail?.predictedReach ?? 0;
   }) as EventListener);
 
-  setupReplyCoach();
   setupXRayMode();
 
-  console.log("[ReachOS] Overlay mounted, composer detector started, post tracker active, reply coach active, X-Ray mode active");
+  console.log("[ReachOS] Overlay mounted, composer detector started, post tracker active, X-Ray mode active");
 }
 
 if (document.readyState === "loading") {

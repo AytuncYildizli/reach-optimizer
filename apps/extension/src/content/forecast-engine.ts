@@ -1,9 +1,9 @@
-import type { AccountHealth, ReachForecast } from '@reach/shared-types';
+import type { ReachForecast, ReachModelSnapshot } from '@reach/shared-types';
 import { forecastDraft } from '@reach/rules-engine';
 
 interface ForecastInput {
   text: string;
-  accountHealth: AccountHealth | null;
+  model: ReachModelSnapshot | null;
   hasMedia: boolean;
   mediaType?: 'image' | 'video' | 'gif' | 'poll';
   isQuoteTweet?: boolean;
@@ -21,7 +21,7 @@ export function computeForecast(input: ForecastInput): ReachForecast {
     hasMedia: input.hasMedia,
     mediaType: input.mediaType,
     isQuoteTweet: input.isQuoteTweet,
-    model: input.accountHealth?.reachModel ?? null,
+    model: input.model,
     now: input.now,
   });
 }

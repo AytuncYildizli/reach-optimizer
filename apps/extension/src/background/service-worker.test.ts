@@ -9,14 +9,24 @@ interface Reply {
 }
 
 /** Starts the service worker in a fake browser. Returns a way to message it and the requests it makes. */
-async function startWorker(stored: Record<string, unknown>, answer = () => Response.json({ success: true })) {
+async function startWorker(
+  stored: Record<string, unknown>,
+  answer = () => Response.json({ success: true }),
+  native: { granted?: boolean; reply?: unknown } = {},
+) {
   let listener: Listener = () => undefined;
+  let install = () => {};
   const badge = vi.fn();
+  const sendNativeMessage = vi.fn(async () => native.reply ?? { ok: true, text: 'from-local' });
   vi.stubGlobal('chrome', {
     action: { setBadgeText: ({ text }: { text: string }) => badge(text), setBadgeBackgroundColor: () => {} },
+    permissions: {
+      contains: async () => native.granted ?? false,
+    },
     runtime: {
-      onInstalled: { addListener: () => {} },
+      onInstalled: { addListener: (added: () => void) => { install = added; } },
       onMessage: { addListener: (added: Listener) => { listener = added; } },
+      sendNativeMessage,
     },
     storage: {
       local: {
@@ -33,95 +43,32 @@ async function startWorker(stored: Record<string, unknown>, answer = () => Respo
   await import('./service-worker');
 
   const send = (message: unknown) => new Promise<Reply>((resolve) => listener(message, {}, resolve as (response: unknown) => void));
-  return { send, network, badge };
+  return { send, network, badge, sendNativeMessage, install: () => install() };
 }
 
-/** A session token that runs out at this moment. */
-function tokenUntil(ms: number): string {
-  return `h.${btoa(JSON.stringify({ userId: 'u', exp: Math.floor(ms / 1000) })).replace(/=+$/, '')}.s`;
-}
-
-const draftRequest = {
-  type: 'API_REQUEST',
-  endpoint: '/api/suggest',
-  method: 'POST',
-  body: { content: 'my unsent draft', type: 'self-reply' },
-};
-
-describe('API_REQUEST', () => {
+describe('sign-in leftovers', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('does not send a draft to the server for a user who is not signed in', async () => {
-    const { send, network } = await startWorker({});
+  it('drops an old session on update and keeps the user\'s key', async () => {
+    const stored = { authToken: 'old', userInfo: {}, apiBase: 'https://reach.example', accountHealth: {}, learnedWeights: {}, anthropicKey: 'kept' };
+    const { install, network } = await startWorker(stored);
 
-    const reply = await send(draftRequest);
+    install();
 
-    expect(network).not.toHaveBeenCalled();
-    expect(reply).toMatchObject({ ok: false, status: 401 });
-  });
-
-  it('sends the draft with the token for a signed-in user', async () => {
-    const { send, network } = await startWorker({ authToken: 'token-1', apiBase: 'https://reach.example' });
-
-    const reply = await send(draftRequest);
-
-    expect(reply).toMatchObject({ ok: true, status: 200 });
-    expect(network).toHaveBeenCalledTimes(1);
-    const [url, init] = network.mock.calls[0]!;
-    expect(url).toBe('https://reach.example/api/suggest');
-    expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-1' });
-    expect(JSON.parse(String(init?.body))).toEqual(draftRequest.body);
-    expect(init?.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it('asks the server nothing at all for a user who is not signed in', async () => {
-    const { send, network } = await startWorker({});
-
-    const reply = await send({ type: 'API_REQUEST', endpoint: '/api/account-health', method: 'GET' });
-
-    expect(network).not.toHaveBeenCalled();
-    expect(reply).toMatchObject({ ok: false, status: 401 });
-  });
-
-  it('signs out when the session has run out, and sends nothing', async () => {
-    const stored = { authToken: tokenUntil(Date.now() - 1000), userInfo: {}, anthropicKey: 'kept' };
-    const { send, network } = await startWorker(stored);
-
-    const reply = await send(draftRequest);
-
-    expect(network).not.toHaveBeenCalled();
-    expect(reply).toMatchObject({ ok: false, status: 401 });
     expect(stored).toEqual({ anthropicKey: 'kept' });
+    expect(network).not.toHaveBeenCalled();
   });
 
-  it('uses a session that has not run out', async () => {
-    const { send, network } = await startWorker({ authToken: tokenUntil(Date.now() + 60_000) });
+  it('sends nothing to a server, even with an old session stored', async () => {
+    const { send, network } = await startWorker({ authToken: 'old', apiBase: 'https://reach.example' });
 
-    await send(draftRequest);
+    await send({ type: 'API_REQUEST', endpoint: '/api/suggest', method: 'POST', body: { content: 'my unsent draft' } });
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'my unsent draft' });
 
-    expect(network).toHaveBeenCalledTimes(1);
-  });
-
-  it('signs out when the server refuses the session', async () => {
-    const stored = { authToken: 'token-1', userInfo: {} };
-    const { send } = await startWorker(stored, () => Response.json({ success: false }, { status: 401 }));
-
-    expect(await send(draftRequest)).toMatchObject({ ok: false, status: 401 });
-    expect(stored).toEqual({});
-  });
-
-  it('keeps a session that started while the old one was refused', async () => {
-    const stored: Record<string, unknown> = { authToken: 'token-1' };
-    const { send } = await startWorker(stored, () => {
-      stored.authToken = 'token-2';
-      return Response.json({ success: false }, { status: 401 });
-    });
-
-    await send(draftRequest);
-
-    expect(stored).toEqual({ authToken: 'token-2' });
+    expect(network).not.toHaveBeenCalled();
+    expect(reply).toMatchObject({ ok: false, noKey: true });
   });
 });
 
@@ -136,5 +83,53 @@ describe('UPDATE_BADGE', () => {
     for (const score of [72, 0, null]) await send({ type: 'UPDATE_BADGE', score });
 
     expect(badge.mock.calls.flat()).toEqual(['72', '0', '']);
+  });
+});
+
+describe('local AI routing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('routes DIRECT_ANTHROPIC to the local helper when aiProvider is set and never calls fetch', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'claude', anthropicKey: 'sk-old' },
+      undefined,
+      { granted: true, reply: { ok: true, text: '{"suggestions":["hi"]}' } },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'u' });
+
+    expect(sendNativeMessage).toHaveBeenCalledTimes(1);
+    expect(network).not.toHaveBeenCalled();
+    expect(reply).toEqual({ ok: true, local: true, data: { text: '{"suggestions":["hi"]}' } });
+  });
+
+  it('returns localError no_permission without falling back to fetch when permission is missing', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'codex', anthropicKey: 'sk-old' },
+      undefined,
+      { granted: false },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'u' });
+
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+    expect(reply).toEqual({ ok: false, local: true, localError: 'no_permission' });
+  });
+
+  it('bypasses local AI when apiKeyOverride is passed (Settings Test Key)', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'claude' },
+      () => Response.json({ content: [{ type: 'text', text: 'ok' }] }),
+      { granted: true },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'ping', apiKeyOverride: 'sk-test' });
+
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(reply).toEqual({ ok: true, data: { text: 'ok' } });
   });
 });

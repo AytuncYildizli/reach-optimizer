@@ -99,7 +99,7 @@ function featuresFor(
     postsLast24h,
     baselineImpressions: model.baselineImpressions ?? 1,
     baselineEngagement: model.baselineEngagement ?? 0,
-    followerCount: null,
+    followerCount: model.followerCount ?? null,
   });
 }
 

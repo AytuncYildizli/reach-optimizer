@@ -56,12 +56,25 @@ export function getPostsToday(): number {
   return cached;
 }
 
+let localQueue: Promise<unknown> = Promise.resolve();
+
 /** Bump the count when a new post by this account shows up. */
 export async function incrementPostsToday(): Promise<number> {
   // primePostsToday() now also handles day rollover, so increments after
   // midnight start the new day from the correct (zero or stored) baseline.
   await primePostsToday();
-  cached += 1;
-  await chrome.storage.local.set({ [todayKey()]: cached });
-  return cached;
+  // One tab at a time, reading storage inside the lock: two tabs posting at
+  // the same instant would otherwise both write the same number.
+  const count = async () => {
+    const key = todayKey();
+    const stored = (await chrome.storage.local.get(key))[key];
+    cached = Math.max(cached, typeof stored === 'number' ? stored : 0) + 1;
+    await chrome.storage.local.set({ [key]: cached });
+    return cached;
+  };
+  if (globalThis.navigator?.locks) return navigator.locks.request(STORAGE_PREFIX, count);
+  // Without Web Locks, at least keep the posts of this tab in turn.
+  const next = localQueue.then(count, count);
+  localQueue = next;
+  return next;
 }

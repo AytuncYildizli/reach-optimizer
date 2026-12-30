@@ -69,6 +69,8 @@ export interface ReachModelSnapshot {
   recentPostAts: string[];
   /** Keyword bag from recent posts, for the topic-consistency signal. */
   recentTopics: string[];
+  /** The account's newest known follower count. Drafts are scored with it. */
+  followerCount?: number | null;
   impressions: FittedTargetModel | null;
   engagement: FittedTargetModel | null;
   validation: {
