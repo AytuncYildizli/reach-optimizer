@@ -1,6 +1,6 @@
 export const metadata = {
   title: 'ReachOS — Grammarly for Reach',
-  description: 'Real-time Reach Score for your tweets. 36 algorithm-optimized rules, AI rewrites, reply coaching.',
+  description: 'Real-time Reach Score for your tweets. 25 signal predictors and optional AI rewrites.',
 };
 
 export default function LandingPage() {
@@ -90,7 +90,7 @@ export default function LandingPage() {
           }}
         >
           Real-time scoring for every tweet you write. Know your reach potential
-          before you hit post. Powered by 36 algorithm-research-backed rules.
+          before you hit post. Powered by 25 signal predictors.
         </p>
         <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
           <a
@@ -166,7 +166,7 @@ export default function LandingPage() {
             {
               step: '02',
               title: 'Score',
-              desc: 'Get a real-time 0-100 Reach Score with breakdown by hook, structure, engagement.',
+              desc: 'Get a real-time 0-100 Reach Score with a breakdown of engagement, curiosity, dwell and risk.',
               color: '#ffd400',
             },
             {
@@ -242,7 +242,7 @@ export default function LandingPage() {
             {
               icon: '\u2728',
               title: 'AI Auto-Optimize',
-              desc: '5-round iterative rewriting to find the highest-reach version.',
+              desc: 'Rewrite suggestions in your own voice, using your own Anthropic key.',
             },
             {
               icon: '\uD83D\uDCC8',
@@ -311,9 +311,9 @@ export default function LandingPage() {
           }}
         >
           {[
-            { value: '36', label: 'Algorithm Rules' },
+            { value: '25', label: 'Signal Predictors' },
             { value: '132', label: 'Test Cases' },
-            { value: '5', label: 'AI Optimization Rounds' },
+            { value: '7', label: 'Panel Languages' },
             { value: '0-100', label: 'Reach Score Range' },
           ].map((stat) => (
             <div key={stat.label}>

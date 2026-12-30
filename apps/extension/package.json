@@ -1,6 +1,6 @@
 {
   "name": "@reach/extension",
-  "version": "0.1.0",
+  "version": "5.0.0",
   "private": true,
   "scripts": {
     "dev": "vite",

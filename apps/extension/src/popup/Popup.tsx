@@ -229,7 +229,7 @@ export function Popup() {
               Active
             </div>
             <div style={{ fontSize: 11, color: '#00754d', lineHeight: 1.5 }}>
-              Open X.com and start typing a tweet. ReachOS scores your content in real-time using 36 algorithm-backed rules.
+              Open X.com and start typing a tweet. ReachOS scores your content in real-time using 25 signal predictors.
             </div>
           </div>
 
