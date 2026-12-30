@@ -12,7 +12,7 @@ Your voice: Optional AI rewrites keep your language, tone and wording habits.
 
 --- CORE FEATURES ---
 
-Score Overlay: A live 0-100 Reach Score appears on X as you type. Bars for Engagement, Curiosity, Dwell and Risk show where the score comes from.
+Score Overlay: A live 0-100 Reach Score appears on X as you type. Bars for Engagement, Curiosity, Reading and Risk show where the score comes from.
 
 Self-Learning: Import the CSV from X Analytics (Content tab, usually requires X Premium), use your own sheet, or add posts by hand. With 5 or more posts, ReachOS learns which signals help your posts.
 
