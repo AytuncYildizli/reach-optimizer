@@ -91,8 +91,12 @@ function tierForScore(score: number): ScoreTier {
  */
 function requestServerAnalysis(text: string): void {
   try {
-    chrome.storage.local.get(['anthropicKey'], (result) => {
+    chrome.storage.local.get(['anthropicKey', 'aiProvider'], (result) => {
       if (chrome.runtime.lastError) return;
+
+      // Claude Code or Codex on this computer: every request uses the user's
+      // plan, so AI runs on a click only.
+      if (result.aiProvider) return;
 
       // Without a key of the user's own, the local score stands alone.
       if (result.anthropicKey) doBYOKSlopDetection(text);

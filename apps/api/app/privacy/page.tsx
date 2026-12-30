@@ -21,6 +21,7 @@ const SECTIONS: [string, string[]][] = [
     "Data sent to others",
     [
       "Only if you add your own Anthropic API key: the key and the text of your drafts are sent directly from your browser to Anthropic (api.anthropic.com) for AI features. With a saved key, drafts of 10 or more characters are checked automatically after you pause typing. Rewrites and self-replies are sent when you request them, and Test Key sends a short test message. Anthropic processes this under your agreement with them, which may involve processing outside your country. Imported posts and timeline posts are not sent.",
+      "Only if you choose Claude Code or Codex on your computer: drafts you run AI features on go to the local helper and from there to Anthropic or OpenAI under your own account. ReachOS never sees your sign-in.",
       "The extension sends nothing to a ReachOS server.",
       "We do not sell data and use no analytics, telemetry or advertising tracking.",
       "The use of information received by ReachOS adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements. ReachOS uses this information only to score, improve and forecast posts on X."

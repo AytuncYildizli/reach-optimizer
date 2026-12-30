@@ -9,15 +9,24 @@ interface Reply {
 }
 
 /** Starts the service worker in a fake browser. Returns a way to message it and the requests it makes. */
-async function startWorker(stored: Record<string, unknown>, answer = () => Response.json({ success: true })) {
+async function startWorker(
+  stored: Record<string, unknown>,
+  answer = () => Response.json({ success: true }),
+  native: { granted?: boolean; reply?: unknown } = {},
+) {
   let listener: Listener = () => undefined;
   let install = () => {};
   const badge = vi.fn();
+  const sendNativeMessage = vi.fn(async () => native.reply ?? { ok: true, text: 'from-local' });
   vi.stubGlobal('chrome', {
     action: { setBadgeText: ({ text }: { text: string }) => badge(text), setBadgeBackgroundColor: () => {} },
+    permissions: {
+      contains: async () => native.granted ?? false,
+    },
     runtime: {
       onInstalled: { addListener: (added: () => void) => { install = added; } },
       onMessage: { addListener: (added: Listener) => { listener = added; } },
+      sendNativeMessage,
     },
     storage: {
       local: {
@@ -34,7 +43,7 @@ async function startWorker(stored: Record<string, unknown>, answer = () => Respo
   await import('./service-worker');
 
   const send = (message: unknown) => new Promise<Reply>((resolve) => listener(message, {}, resolve as (response: unknown) => void));
-  return { send, network, badge, install: () => install() };
+  return { send, network, badge, sendNativeMessage, install: () => install() };
 }
 
 describe('sign-in leftovers', () => {
@@ -74,5 +83,53 @@ describe('UPDATE_BADGE', () => {
     for (const score of [72, 0, null]) await send({ type: 'UPDATE_BADGE', score });
 
     expect(badge.mock.calls.flat()).toEqual(['72', '0', '']);
+  });
+});
+
+describe('local AI routing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('routes DIRECT_ANTHROPIC to the local helper when aiProvider is set and never calls fetch', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'claude', anthropicKey: 'sk-old' },
+      undefined,
+      { granted: true, reply: { ok: true, text: '{"suggestions":["hi"]}' } },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'u' });
+
+    expect(sendNativeMessage).toHaveBeenCalledTimes(1);
+    expect(network).not.toHaveBeenCalled();
+    expect(reply).toEqual({ ok: true, local: true, data: { text: '{"suggestions":["hi"]}' } });
+  });
+
+  it('returns localError no_permission without falling back to fetch when permission is missing', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'codex', anthropicKey: 'sk-old' },
+      undefined,
+      { granted: false },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'u' });
+
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+    expect(reply).toEqual({ ok: false, local: true, localError: 'no_permission' });
+  });
+
+  it('bypasses local AI when apiKeyOverride is passed (Settings Test Key)', async () => {
+    const { send, network, sendNativeMessage } = await startWorker(
+      { aiProvider: 'claude' },
+      () => Response.json({ content: [{ type: 'text', text: 'ok' }] }),
+      { granted: true },
+    );
+
+    const reply = await send({ type: 'DIRECT_ANTHROPIC', systemPrompt: 's', userPrompt: 'ping', apiKeyOverride: 'sk-test' });
+
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(reply).toEqual({ ok: true, data: { text: 'ok' } });
   });
 });

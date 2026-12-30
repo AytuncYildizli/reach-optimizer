@@ -38,6 +38,8 @@ export const ja: PanelTexts = {
     alreadyStrong: 'このポストはもう十分に良いです',
     alreadyStrongDetail: 'AIでは、今よりスコアが上がる案が見つかりませんでした。内容を変えるか、質問を加えてみてください。',
     needKey: '使うには、拡張機能のポップアップの「Settings」でAnthropicのAPIキーを入力してください。',
+    localSignedOut: 'パソコンのAIプログラムにログインしていません。ターミナルで開いてログインしてから、もう一度試してください。',
+    localNoAnswer: 'パソコンのAIプログラムから回答がありませんでした。拡張機能のポップアップの「Settings」でテストしてください。',
     aiNoAnswer: 'Claudeから有効な回答が得られませんでした。もう一度試すか、拡張機能のポップアップの「Settings」でAPIキーをテストしてください。',
     firstReply: '最初の返信を書く',
     firstReplyHint: '本文をポストしたら、最初の返信にこれを貼り付けてください：',

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { LOCALES } from '../content/i18n';
+import { INSTALLER_URL, LOCAL_PROGRAMS, getLocalProgram, requestLocalPermission, supportedPrograms, type LocalProgram } from '../local-ai';
+import { ConnectComputer, LocalAi } from './LocalAi';
 import { MyPosts } from './MyPosts';
 
 // ---------------------------------------------------------------------------
@@ -33,6 +35,8 @@ function tabStyle(active: boolean): React.CSSProperties {
 function SettingsTab() {
   const [anthropicKey, setAnthropicKey] = useState('');
   const [locale, setLocale] = useState('');
+  const [program, setProgram] = useState<LocalProgram | null>(null);
+  const [programs, setPrograms] = useState<LocalProgram[]>([]);
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [keyTestResult, setKeyTestResult] = useState<'ok' | 'fail' | null>(null);
@@ -42,6 +46,8 @@ function SettingsTab() {
       if (response?.anthropicKey) setAnthropicKey(response.anthropicKey);
     });
     chrome.storage.local.get('locale', (r) => setLocale((r.locale as string) ?? ''));
+    void getLocalProgram().then(setProgram);
+    void supportedPrograms().then(setPrograms);
   }, []);
 
   const handleSave = () => {
@@ -76,8 +82,16 @@ function SettingsTab() {
     chrome.storage.local.set({ locale: value });
   };
 
+  const handleProgram = (value: LocalProgram | '') => {
+    // Save first: Chrome's question can close this popup.
+    chrome.storage.local.set({ aiProvider: value });
+    setProgram(value || null);
+    if (value) void requestLocalPermission();
+  };
+
   const handleReset = () => {
     handleLocale('');
+    handleProgram('');
     setAnthropicKey('');
     chrome.runtime.sendMessage({ type: 'SET_SETTINGS', anthropicKey: '' });
     setSaved(true);
@@ -85,7 +99,7 @@ function SettingsTab() {
   };
 
   const hasKey = anthropicKey.trim().length > 0;
-  const mode = hasKey ? 'byok' : 'local';
+  const mode = hasKey || program ? 'byok' : 'local';
 
   return (
     <div style={{ padding: 16 }}>
@@ -96,16 +110,33 @@ function SettingsTab() {
         borderRadius: 8, padding: 8, marginBottom: 12,
       }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: mode === 'byok' ? '#00754d' : '#8a6d00' }}>
-          {mode === 'byok' ? 'AI Enabled (Your Key)' : 'Local Only (25 Signals)'}
+          {program ? `AI Through ${LOCAL_PROGRAMS[program]}` : hasKey ? 'AI Enabled (Your Key)' : 'Local Only (25 Signals)'}
         </div>
         <div style={{ fontSize: 10, color: mode === 'byok' ? '#00754d' : '#8a6d00', lineHeight: 1.4 }}>
-          {mode === 'byok'
+          {program
+            ? 'Rewrites and first replies use the program on this computer. Your drafts are not sent to our servers.'
+            : hasKey
             ? 'Rewrites, AI checks and suggested replies use your Anthropic key directly. Your drafts are not sent to our servers.'
             : 'Add your Anthropic API key below to enable optional AI features.'}
         </div>
       </div>
 
+      {INSTALLER_URL && !program && programs.length > 0 && <ConnectComputer onPick={handleProgram} />}
+      {(program || (programs.length > 0 && !INSTALLER_URL)) && <label style={{ display: 'block', marginBottom: 12, fontSize: 13, fontWeight: 700 }}>
+        AI runs with
+        <select
+          value={program ?? ''}
+          onChange={(e) => handleProgram(e.target.value as LocalProgram | '')}
+          style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', border: '1px solid #ddd', borderRadius: 8, fontSize: 12, background: '#fff', color: 'inherit' }}
+        >
+          <option value="">My Anthropic API key</option>
+          {(programs.length > 0 || !program ? programs : [program]).map((id) => <option key={id} value={id}>{LOCAL_PROGRAMS[id]} on this computer</option>)}
+        </select>
+      </label>}
+      {program && <LocalAi key={program} program={program} />}
+
       {/* Anthropic API Key (primary BYOK) */}
+      {!program && <>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Your API Key</div>
       <div style={{ fontSize: 10, color: '#666', marginBottom: 6, lineHeight: 1.4 }}>
         Get your key from console.anthropic.com. After you save it, ReachOS automatically sends your drafts to Anthropic to check them as you write, and also sends drafts for rewrites and replies you request. Imported posts stay on your device.{' '}
@@ -162,6 +193,7 @@ function SettingsTab() {
           Invalid key or API error. Check your key at console.anthropic.com.
         </div>
       )}
+      </>}
 
       <label style={{ display: 'block', borderTop: '1px solid #eee', padding: '12px 0', fontSize: 13, fontWeight: 700 }}>
         Panel language
@@ -248,7 +280,7 @@ export function Popup() {
               {'\u2705'} 25-signal breakdown: Engagement, Curiosity, Dwell, Risk<br/>
               {'\u2705'} Reach Forecast with What-If Scenarios<br/>
               {'\u2705'} X-Ray Mode (score every tweet on timeline)<br/>
-              {'\u{1F511}'} Add your Anthropic key in Settings for AI features
+              {'\u{1F511}'} Turn on AI features in Settings: your Anthropic key, Claude Code or Codex
             </div>
           </div>
 

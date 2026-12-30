@@ -41,6 +41,8 @@ const ui = {
   alreadyStrong: 'Your post is already strong',
   alreadyStrongDetail: "AI couldn't find a version that scores higher. Try changing the content or adding a question.",
   needKey: 'Add your Anthropic API key in the extension popup, under Settings, to use this.',
+  localSignedOut: 'The AI program on your computer is not signed in. Open it in a terminal, sign in, then try again.',
+  localNoAnswer: 'The AI program on your computer did not answer. Test it in the extension popup, under Settings.',
   aiNoAnswer: 'Claude gave no usable answer. Try again, or test your key in the extension popup, under Settings.',
   firstReply: 'Write first reply',
   firstReplyHint: 'Post your tweet first, then paste this as your first reply:',

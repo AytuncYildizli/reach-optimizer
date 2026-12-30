@@ -38,6 +38,8 @@ export const ptBR: PanelTexts = {
     alreadyStrong: 'Seu post já está muito bom',
     alreadyStrongDetail: 'A IA não achou uma versão com mais pontos. Mude o conteúdo ou coloque uma pergunta.',
     needKey: 'Para usar este recurso, adicione sua chave de API da Anthropic na aba Settings da extensão.',
+    localSignedOut: 'O programa de IA do seu computador não está conectado à sua conta. Abra-o em um terminal, faça login e tente de novo.',
+    localNoAnswer: 'O programa de IA do seu computador não respondeu. Teste-o na aba Settings da extensão.',
     aiNoAnswer: 'O Claude não deu uma resposta útil. Tente de novo ou teste sua chave na aba Settings da extensão.',
     firstReply: '1ª resposta',
     firstReplyHint: 'Publique seu post primeiro e depois cole isso como primeira resposta:',
