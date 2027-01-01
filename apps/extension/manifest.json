@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ReachOS — Content Reach Optimizer",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Score and improve your X posts as you type. Scoring and learning run on your device; optional AI uses your own key.",
   "permissions": ["storage"],
   "optional_permissions": ["nativeMessaging"],
